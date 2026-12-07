@@ -70,11 +70,6 @@
                                 <i class="bi bi-geo-alt"></i> Lokasi
                             </button>
                         </li>
-                        <li class="nav-item" role="presentation">
-                            <button class="nav-link" id="notification-tab" data-bs-toggle="tab" data-bs-target="#notification" type="button" role="tab">
-                                <i class="bi bi-bell"></i> Notifikasi
-                            </button>
-                        </li>
                     </ul>
                     
                     <!-- Tabs Content -->
@@ -285,6 +280,30 @@
                                         <i class="bi bi-info-circle"></i> Format tampilan jam di aplikasi
                                     </div>
                                 </div>
+                                <div class="col-12 mb-3">
+                                    <label class="form-label">Hari Kerja <span class="text-danger">*</span></label>
+                                    <div class="d-flex flex-wrap gap-3">
+                                        @php($selectedWorkDays = old('work_days', explode(',', $settings['work_days'])))
+                                        @foreach([1 => 'Senin', 2 => 'Selasa', 3 => 'Rabu', 4 => 'Kamis', 5 => 'Jumat', 6 => 'Sabtu', 7 => 'Minggu'] as $day => $label)
+                                            <label class="form-check">
+                                                <input class="form-check-input" type="checkbox" name="work_days[]" value="{{ $day }}"
+                                                    {{ in_array((string) $day, array_map('strval', $selectedWorkDays), true) ? 'checked' : '' }}>
+                                                <span class="form-check-label">{{ $label }}</span>
+                                            </label>
+                                        @endforeach
+                                    </div>
+                                    @error('work_days')
+                                        <div class="text-danger small">{{ $message }}</div>
+                                    @enderror
+                                </div>
+                                <div class="col-12 mb-3">
+                                    <label for="holiday_dates" class="form-label">Tanggal Hari Libur</label>
+                                    <textarea class="form-control @error('holiday_dates') is-invalid @enderror" id="holiday_dates" name="holiday_dates" rows="3"
+                                        placeholder="Satu tanggal per baris, format YYYY-MM-DD">{{ old('holiday_dates', $settings['holiday_dates']) }}</textarea>
+                                    @error('holiday_dates')
+                                        <div class="invalid-feedback">{{ $message }}</div>
+                                    @enderror
+                                </div>
                             </div>
                             
                             <div class="alert alert-warning">
@@ -299,115 +318,89 @@
                         <!-- Location Tab -->
                         <div class="tab-pane fade" id="location" role="tabpanel" aria-labelledby="location-tab">
                             <div class="row mt-4">
-                                <div class="col-md-12 mb-3">
-                                    <label for="office_location" class="form-label">Lokasi Kantor (Latitude,Longitude) <span class="text-danger">*</span></label>
-                                    <div class="input-group">
-                                        <span class="input-group-text">
-                                            <i class="bi bi-geo"></i>
-                                        </span>
-                                        <input type="text" class="form-control @error('office_location') is-invalid @enderror" 
-                                               id="office_location" name="office_location" 
-                                               value="{{ old('office_location', $settings['office_location']) }}" 
-                                               placeholder="Contoh: -6.200000,106.816666" required>
-                                        <button class="btn btn-outline-primary" type="button" id="getLocationBtn">
-                                            <i class="bi bi-geo-alt"></i> Dapatkan Lokasi
-                                        </button>
-                                    </div>
-                                    @error('office_location')
-                                        <div class="invalid-feedback">{{ $message }}</div>
-                                    @enderror
-                                    <div class="form-text">
-                                        <i class="bi bi-info-circle"></i> Koordinat lokasi kantor untuk validasi absensi
-                                    </div>
-                                </div>
-                                
-                                <div class="col-md-12 mb-3">
-                                    <div id="map" style="height: 300px; border: 1px solid #ddd; border-radius: 0.375rem;"></div>
-                                    <div class="form-text">
-                                        <i class="bi bi-map"></i> Peta lokasi kantor (akan tersedia di versi berikutnya)
-                                    </div>
-                                </div>
-                                
                                 <div class="col-md-6 mb-3">
-                                    <label for="tolerance_radius" class="form-label">Radius Toleransi (meter) <span class="text-danger">*</span></label>
-                                    <div class="input-group">
-                                        <span class="input-group-text">
-                                            <i class="bi bi-rulers"></i>
-                                        </span>
-                                        <input type="number" class="form-control @error('tolerance_radius') is-invalid @enderror" 
-                                               id="tolerance_radius" name="tolerance_radius" 
-                                               value="{{ old('tolerance_radius', $settings['tolerance_radius']) }}" 
-                                               min="50" max="1000" required>
-                                        <span class="input-group-text">meter</span>
-                                    </div>
-                                    @error('tolerance_radius')
+                                    <label for="attendance_location_mode" class="form-label">Mode Lokasi Absensi <span class="text-danger">*</span></label>
+                                    <select class="form-select @error('attendance_location_mode') is-invalid @enderror" id="attendance_location_mode" name="attendance_location_mode" required>
+                                        <option value="restricted" {{ old('attendance_location_mode', $settings['attendance_location_mode']) === 'restricted' ? 'selected' : '' }}>Restricted — wajib dalam radius kantor</option>
+                                        <option value="unrestricted" {{ old('attendance_location_mode', $settings['attendance_location_mode']) === 'unrestricted' ? 'selected' : '' }}>Unrestricted — lokasi bebas</option>
+                                    </select>
+                                    @error('attendance_location_mode')
                                         <div class="invalid-feedback">{{ $message }}</div>
                                     @enderror
-                                    <div class="form-text">
-                                        <i class="bi bi-info-circle"></i> Radius maksimal jarak karyawan dari kantor untuk bisa absen
+                                </div>
+                                <div class="col-12">
+                                    <div id="unrestricted-location-note" class="alert alert-info mb-3" role="status" hidden>
+                                        Mode unrestricted aktif. Pembatasan lokasi kantor tidak diterapkan; konfigurasi restricted tetap tersimpan.
+                                    </div>
+                                    <div id="restricted-location-settings"
+                                         role="group"
+                                         aria-label="Pengaturan lokasi restricted"
+                                         @if (old('attendance_location_mode', $settings['attendance_location_mode']) !== 'restricted') hidden @endif>
+                                        <div class="row">
+                                            <div class="col-md-12 mb-3">
+                                                <label for="office_location" class="form-label">Lokasi Kantor (Latitude,Longitude) <span class="text-danger">*</span></label>
+                                                <div class="input-group">
+                                                    <span class="input-group-text">
+                                                        <i class="bi bi-geo"></i>
+                                                    </span>
+                                                    <input type="text" class="form-control @error('office_location') is-invalid @enderror"
+                                                           id="office_location" name="office_location"
+                                                           value="{{ old('office_location', $settings['office_location']) }}"
+                                                           placeholder="Contoh: -6.200000,106.816666" required>
+                                                    <button class="btn btn-outline-primary" type="button" id="getLocationBtn">
+                                                        <i class="bi bi-geo-alt"></i> Dapatkan Lokasi
+                                                    </button>
+                                                </div>
+                                                @error('office_location')
+                                                    <div class="invalid-feedback">{{ $message }}</div>
+                                                @enderror
+                                                <div class="form-text">
+                                                    <i class="bi bi-info-circle"></i> Koordinat kantor untuk validasi absensi restricted
+                                                </div>
+                                            </div>
+
+                                            <div class="col-md-12 mb-3">
+                                                <div id="map" role="application" aria-label="Peta lokasi kantor" style="height: 360px; border: 1px solid #ddd; border-radius: 0.375rem;"></div>
+                                                <div class="form-text">
+                                                    <i class="bi bi-map"></i> Klik peta atau geser penanda untuk memilih titik kantor. Lingkaran menunjukkan radius absensi.
+                                                </div>
+                                            </div>
+
+                                            <div class="col-md-6 mb-3">
+                                                <label for="tolerance_radius" class="form-label">Radius Toleransi (meter) <span class="text-danger">*</span></label>
+                                                <div class="input-group">
+                                                    <span class="input-group-text">
+                                                        <i class="bi bi-rulers"></i>
+                                                    </span>
+                                                    <input type="number" class="form-control @error('tolerance_radius') is-invalid @enderror"
+                                                           id="tolerance_radius" name="tolerance_radius"
+                                                           value="{{ old('tolerance_radius', $settings['tolerance_radius']) }}"
+                                                           min="1" max="100000" required>
+                                                    <span class="input-group-text">meter</span>
+                                                </div>
+                                                @error('tolerance_radius')
+                                                    <div class="invalid-feedback">{{ $message }}</div>
+                                                @enderror
+                                                <div class="form-text">
+                                                    <i class="bi bi-info-circle"></i> Radius maksimal jarak karyawan dari kantor untuk bisa absen
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div class="alert alert-info mt-2">
+                                            <h6><i class="bi bi-lightbulb"></i> Tips</h6>
+                                            <ul class="mb-0">
+                                                <li>Gunakan koordinat yang akurat untuk lokasi kantor</li>
+                                                <li>Radius toleransi minimal 1 meter dan maksimal 100.000 meter</li>
+                                                <li>Lokasi digunakan untuk validasi GPS saat absen restricted</li>
+                                            </ul>
+                                        </div>
                                     </div>
                                 </div>
-                            </div>
-                            
-                            <div class="alert alert-info">
-                                <h6><i class="bi bi-lightbulb"></i> Tips</h6>
-                                <ul class="mb-0">
-                                    <li>Gunakan koordinat yang akurat untuk lokasi kantor</li>
-                                    <li>Radius toleransi minimal 50 meter dan maksimal 1000 meter</li>
-                                    <li>Lokasi akan digunakan untuk validasi GPS saat absen</li>
-                                </ul>
                             </div>
                         </div>
-                        
-                        <!-- Notification Tab -->
-                        <div class="tab-pane fade" id="notification" role="tabpanel" aria-labelledby="notification-tab">
-                            <div class="row mt-4">
-                                <div class="col-md-12 mb-3">
-                                    <label for="whatsapp_group" class="form-label">ID Grup WhatsApp Admin</label>
-                                    <div class="input-group">
-                                        <span class="input-group-text">
-                                            <i class="bi bi-whatsapp"></i>
-                                        </span>
-                                        <input type="text" class="form-control @error('whatsapp_group') is-invalid @enderror" 
-                                               id="whatsapp_group" name="whatsapp_group" 
-                                               value="{{ old('whatsapp_group', $settings['whatsapp_group']) }}" 
-                                               placeholder="Masukkan ID grup WhatsApp admin">
-                                        <button class="btn btn-outline-success" type="button" id="testWhatsAppBtn">
-                                            <i class="bi bi-send"></i> Test
-                                        </button>
-                                    </div>
-                                    @error('whatsapp_group')
-                                        <div class="invalid-feedback">{{ $message }}</div>
-                                    @enderror
-                                    <div class="form-text">
-                                        <i class="bi bi-info-circle"></i> Untuk notifikasi real-time ke grup admin
-                                    </div>
-                                </div>
-                                
-                                <div class="col-md-12">
-                                    <div class="alert alert-success">
-                                        <h6><i class="bi bi-check-circle"></i> Notifikasi Aktif</h6>
-                                        <ul class="mb-0">
-                                            <li><i class="bi bi-box-arrow-in-right"></i> Absen masuk</li>
-                                            <li><i class="bi bi-box-arrow-right"></i> Absen pulang</li>
-                                            <li><i class="bi bi-clock-history"></i> Keterlambatan</li>
-                                            <li><i class="bi bi-calendar-x"></i> Tidak hadir (alpha)</li>
-                                            <li><i class="bi bi-exclamation-triangle"></i> Absensi manual</li>
-                                        </ul>
-                                    </div>
-                                </div>
-                            </div>
-                            
-                            <div class="alert alert-warning">
-                                <h6><i class="bi bi-exclamation-triangle"></i> Peringatan</h6>
-                                <p class="mb-0">
-                                    Pastikan ID grup WhatsApp sudah benar dan bot sudah ditambahkan ke grup.
-                                    Test notifikasi untuk memastikan koneksi berjalan dengan baik.
-                                </p>
-                            </div>
-                        </div>
+
                     </div>
-                    
+
                     <div class="d-flex justify-content-between mt-4">
                         <a href="{{ route('admin.dashboard') }}" class="btn btn-secondary">
                             <i class="bi bi-arrow-left"></i> Kembali
@@ -423,7 +416,12 @@
 </div>
 @endsection
 
+@section('styles')
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+@endsection
+
 @section('scripts')
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
 <style>
 .card {
     border: none;
@@ -524,6 +522,98 @@
 <script>
 // Image preview
 document.addEventListener('DOMContentLoaded', function() {
+    const locationInput = document.getElementById('office_location');
+    const toleranceInput = document.getElementById('tolerance_radius');
+    const mapElement = document.getElementById('map');
+    const locationMode = document.getElementById('attendance_location_mode');
+    const restrictedLocationSettings = document.getElementById('restricted-location-settings');
+    const unrestrictedLocationNote = document.getElementById('unrestricted-location-note');
+    let officeMap = null;
+    let officeMarker = null;
+    let officeRadius = null;
+
+    function updateLocationModeDisplay() {
+        const isRestricted = locationMode.value === 'restricted';
+        restrictedLocationSettings.hidden = !isRestricted;
+        unrestrictedLocationNote.hidden = isRestricted;
+
+        if (isRestricted && officeMap) {
+            requestAnimationFrame(() => officeMap.invalidateSize());
+        }
+    }
+
+    locationMode.addEventListener('change', updateLocationModeDisplay);
+    updateLocationModeDisplay();
+
+    function parseCoordinates(value) {
+        const coordinates = value.split(',').map(part => Number(part.trim()));
+        if (coordinates.length !== 2
+            || !Number.isFinite(coordinates[0])
+            || !Number.isFinite(coordinates[1])
+            || Math.abs(coordinates[0]) > 90
+            || Math.abs(coordinates[1]) > 180) {
+            return null;
+        }
+
+        return coordinates;
+    }
+
+    function setOfficeCoordinates(latitude, longitude) {
+        locationInput.value = `${latitude.toFixed(6)},${longitude.toFixed(6)}`;
+        if (officeMarker && officeRadius) {
+            const position = [latitude, longitude];
+            officeMarker.setLatLng(position);
+            officeRadius.setLatLng(position);
+            officeMap.panTo(position);
+        }
+    }
+
+    if (mapElement && locationInput && window.L) {
+        const initialCoordinates = parseCoordinates(locationInput.value) || [-6.2, 106.816666];
+        officeMap = L.map(mapElement, { scrollWheelZoom: false }).setView(initialCoordinates, 15);
+
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            maxZoom: 19,
+            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+        }).addTo(officeMap);
+
+        officeMarker = L.marker(initialCoordinates, { draggable: true }).addTo(officeMap);
+        officeRadius = L.circle(initialCoordinates, {
+            radius: Number(toleranceInput.value) || 100,
+            color: '#087e78',
+            fillColor: '#087e78',
+            fillOpacity: 0.12,
+            weight: 2
+        }).addTo(officeMap);
+
+        officeMarker.on('dragend', function (event) {
+            const position = event.target.getLatLng();
+            setOfficeCoordinates(position.lat, position.lng);
+        });
+
+        officeMap.on('click', function (event) {
+            setOfficeCoordinates(event.latlng.lat, event.latlng.lng);
+        });
+
+        locationInput.addEventListener('change', function () {
+            const coordinates = parseCoordinates(locationInput.value);
+            if (coordinates) {
+                setOfficeCoordinates(coordinates[0], coordinates[1]);
+            }
+        });
+
+        toleranceInput.addEventListener('input', function () {
+            const radius = Number(toleranceInput.value);
+            if (Number.isFinite(radius) && radius >= 0) {
+                officeRadius.setRadius(radius);
+            }
+        });
+
+        document.getElementById('location-tab').addEventListener('shown.bs.tab', function () {
+            requestAnimationFrame(() => officeMap.invalidateSize());
+        });
+    }
+
     const companyLogoInput = document.getElementById('company_logo');
     const logoPreview = document.getElementById('logoPreview');
     
@@ -557,8 +647,11 @@ document.addEventListener('DOMContentLoaded', function() {
                 function (position) {
                     const lat = position.coords.latitude.toFixed(6);
                     const lng = position.coords.longitude.toFixed(6);
-                    const locationInput = document.getElementById('office_location');
-                    locationInput.value = `${lat},${lng}`;
+                    if (officeMap) {
+                        setOfficeCoordinates(Number(lat), Number(lng));
+                    } else {
+                        locationInput.value = `${lat},${lng}`;
+                    }
 
                     // Tampilkan alert sukses
                     const alertDiv = document.createElement('div');
@@ -603,20 +696,6 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 
-    
-    // Test WhatsApp button
-    const testWhatsAppBtn = document.getElementById('testWhatsAppBtn');
-    if (testWhatsAppBtn) {
-        testWhatsAppBtn.addEventListener('click', function() {
-            const whatsappGroup = document.getElementById('whatsapp_group').value;
-            if (whatsappGroup) {
-                // Simulate WhatsApp test
-                alert('Test notifikasi WhatsApp dikirim ke grup dengan ID: ' + whatsappGroup);
-            } else {
-                alert('Masukkan ID grup WhatsApp terlebih dahulu.');
-            }
-        });
-    }
     
     // Initialize tooltips
     var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));

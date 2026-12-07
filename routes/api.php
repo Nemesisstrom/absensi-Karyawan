@@ -23,7 +23,7 @@ Route::middleware('auth:sanctum')->get('/user', function (Request $request) {
 Route::post('/auth/login', [AuthController::class, 'login']);
 Route::post('/auth/logout', [AuthController::class, 'logout'])->middleware('auth:sanctum');
 
-Route::middleware(['auth:sanctum', 'device.fingerprint'])->group(function () {
+Route::middleware(['auth:sanctum', 'active'])->group(function () {
     Route::post('/absensi/check-in', [AbsensiController::class, 'checkIn']);
     Route::post('/absensi/check-out', [AbsensiController::class, 'checkOut']);
     Route::get('/absensi/history', [AbsensiController::class, 'history']);

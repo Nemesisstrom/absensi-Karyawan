@@ -34,6 +34,10 @@ class Employee extends Authenticatable
         'last_login_ip',
         'last_login_at',
         'photo',
+        'work_schedule_mode',
+        'work_start_time',
+        'work_end_time',
+        'work_days',
     ];
 
     protected $hidden = [
@@ -172,11 +176,9 @@ class Employee extends Authenticatable
     // Accessor untuk mendapatkan jumlah keterlambatan bulan ini
     public function getKeterlambatanBulanIniAttribute()
     {
-        $workStartTime = \App\Models\Setting::getWorkStartTime('08:00:00');
         return $this->absensis()
             ->whereMonth('date', now()->month)
-            ->where('status', 'hadir')
-            ->whereTime('check_in', '>', $workStartTime)
+            ->where('status', 'terlambat')
             ->count();
     }
 
@@ -211,7 +213,7 @@ class Employee extends Authenticatable
     {
         $totalHariKerja = $this->absensis()
             ->whereMonth('date', now()->month)
-            ->where('status', 'hadir')
+            ->whereIn('status', ['hadir', 'terlambat'])
             ->count();
         if ($totalHariKerja > 0) {
             $totalJamKerja = $this->total_jam_kerja_bulan_ini;

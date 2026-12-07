@@ -1,0 +1,48 @@
+@startuml
+title Use Case - Sistem Informasi Absensi Karyawan
+left to right direction
+skinparam packageStyle rectangle
+
+actor Admin
+actor Karyawan
+
+rectangle "Sistem Informasi Absensi Karyawan" {
+  usecase "Login" as UC_Login
+  usecase "Melihat dashboard" as UC_Dashboard
+  usecase "Mengelola data karyawan" as UC_Employees
+  usecase "Melihat data absensi" as UC_ViewAttendance
+  usecase "Mencatat absensi manual" as UC_ManualAttendance
+  usecase "Memutuskan pengajuan izin/cuti" as UC_LeaveDecision
+  usecase "Mengelola pengaturan" as UC_Settings
+  usecase "Membuat laporan absensi" as UC_Report
+  usecase "Memilih periode dan karyawan" as UC_Filter
+  usecase "Mengunduh laporan PDF" as UC_PDF
+  usecase "Mengunduh laporan Excel" as UC_Excel
+  usecase "Check-in" as UC_CheckIn
+  usecase "Check-out" as UC_CheckOut
+  usecase "Melihat riwayat absensi" as UC_History
+  usecase "Mengajukan izin/sakit/cuti" as UC_LeaveRequest
+  usecase "Mengelola profil" as UC_Profile
+}
+
+Admin --> UC_Login
+Admin --> UC_Dashboard
+Admin --> UC_Employees
+Admin --> UC_ViewAttendance
+Admin --> UC_ManualAttendance
+Admin --> UC_LeaveDecision
+Admin --> UC_Settings
+Admin --> UC_Report
+
+Karyawan --> UC_Login
+Karyawan --> UC_Dashboard
+Karyawan --> UC_CheckIn
+Karyawan --> UC_CheckOut
+Karyawan --> UC_History
+Karyawan --> UC_LeaveRequest
+Karyawan --> UC_Profile
+
+UC_Report .> UC_Filter : <<include>>
+UC_Report .> UC_PDF : <<extend>>
+UC_Report .> UC_Excel : <<extend>>
+@enduml

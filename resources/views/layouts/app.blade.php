@@ -32,8 +32,12 @@
     <link rel="apple-touch-startup-image" href="/icons/splash-1668x2388.png" media="(device-width: 834px) and (device-height: 1194px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
     <link rel="apple-touch-startup-image" href="/icons/splash-2048x2732.png" media="(device-width: 1024px) and (device-height: 1366px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
     <!-- Bootstrap CSS -->
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css">
+    @if (request()->routeIs('karyawan.absensi.qr-code', 'karyawan.absensi.fingerprint'))
+        <link rel="preconnect" href="https://code.jquery.com" crossorigin>
+    @endif
     <style>
         :root {
             /* Warna Utama */
@@ -43,7 +47,7 @@
             --info-color: #36b9cc;
             --warning-color: #f6c23e;
             --danger-color: #e74a3b;
-            --light-color: #f8f9fc;
+            --light-color: #fff;
             --dark-color: #5a5c69;
             /* Warna Sidebar */
             --sidebar-bg:  #1598d4 0%, #179c55 100%;
@@ -52,7 +56,7 @@
             --sidebar-active-bg: rgba(255, 255, 255, 0.2);
             --sidebar-border-color: rgba(255, 255, 255, 0.15);
             /* Warna Topbar */
-            --topbar-bg: hsl(0, 10%, 94%);
+            --topbar-bg: #fff;
             --topbar-color: var(--dark-color);
             --topbar-border-color: rgba(0, 0, 0, 0.1);
             /* Shadow dan Transition */
@@ -121,6 +125,30 @@
             font-weight: 700;
             color: var(--primary-color);
             transition: var(--transition-fast);
+        }
+        .topbar .company-brand {
+            align-items: center;
+            display: inline-flex;
+            gap: 0.65rem;
+            max-width: min(320px, 55vw);
+            min-width: 0;
+        }
+        .company-brand-logo {
+            border-radius: 0.35rem;
+            flex: 0 0 36px;
+            height: 36px;
+            object-fit: contain;
+            width: 36px;
+        }
+        .company-brand-name {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .topbar .user-dropdown {
+            border-radius: 0.5rem;
+            padding-left: 0.75rem;
+            padding-right: 0.25rem;
         }
         .topbar .navbar-brand:hover {
             color: var(--primary-color);
@@ -258,6 +286,38 @@
         }
         /* Responsive Adjustments */
         @media (max-width: 767.98px) {
+            .topbar > .container-fluid {
+                flex-wrap: nowrap;
+                gap: 0.25rem;
+                padding-left: 0.65rem;
+                padding-right: 0.65rem;
+            }
+            .topbar #sidebarToggleTop {
+                flex: 0 0 auto;
+                margin-right: 0.15rem !important;
+                padding: 0.4rem;
+            }
+            .topbar .company-brand {
+                flex: 1 1 auto;
+                gap: 0.4rem;
+                max-width: none;
+                overflow: hidden;
+            }
+            .company-brand-logo {
+                flex-basis: 32px;
+                height: 32px;
+                width: 32px;
+            }
+            .company-brand-name {
+                font-size: clamp(0.72rem, 3.6vw, 0.9rem);
+                min-width: 0;
+            }
+            .topbar .navbar-nav {
+                flex: 0 0 auto;
+            }
+            .topbar .user-dropdown {
+                padding-left: 0.25rem;
+            }
             .sidebar {
                 transform: translateX(-100%);
                 width: 250px;
@@ -562,98 +622,21 @@
         <nav class="topbar navbar navbar-expand navbar-light bg-white shadow-sm fixed-top">
             <div class="container-fluid">
                 <!-- Sidebar Toggle (Topbar - Visible only on mobile) -->
-                <button class="btn btn-link d-md-none rounded-circle me-3" id="sidebarToggleTop">
+                <button class="btn btn-link d-md-none rounded-circle me-2" id="sidebarToggleTop" aria-label="Buka navigasi">
                     <i class="bi bi-list"></i>
                 </button>
                 <!-- Topbar Brand -->
-                <a class="navbar-brand d-none d-md-block" href="{{ route('admin.dashboard') }}">
-                    <i class="bi bi-calendar-check text-primary"></i> {{ config('app.name', 'Absensi Karyawan') }}
+                <a class="navbar-brand company-brand me-2" href="{{ Auth::user()->role === 'admin' ? route('admin.dashboard') : route('karyawan.dashboard') }}">
+                    <img
+                        class="company-brand-logo"
+                        src="{{ setting('company_logo', asset('images/company-logo-placeholder.svg')) }}"
+                        alt=""
+                        onerror="this.onerror=null;this.src='{{ asset('images/company-logo-placeholder.svg') }}';"
+                    >
+                    <span class="company-brand-name">{{ setting('company_name', 'Nama Perusahaan') }}</span>
                 </a>
-                <!-- Topbar Search -->
-                <form class="d-none d-sm-inline-block form-inline me-auto ms-md-3 my-2 my-md-0 mw-100 navbar-search">
-                    <div class="input-group">
-                        <input type="text" class="form-control bg-light border-0 small" 
-                               placeholder="Cari..." aria-label="Search" aria-describedby="basic-addon2">
-                        <div class="input-group-append">
-                            <button class="btn btn-primary" type="button">
-                                <i class="bi bi-search"></i>
-                            </button>
-                        </div>
-                    </div>
-                </form>
-                <!-- Topbar Navbar -->
-                <ul class="navbar-nav ms-auto">
-                    <!-- Nav Item - Search Dropdown (Visible Only XS) -->
-                    <li class="nav-item dropdown no-arrow d-sm-none">
-                        <a class="nav-link dropdown-toggle" href="#" id="searchDropdown" role="button"
-                            data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
-                            <i class="bi bi-search"></i>
-                        </a>
-                        <!-- Dropdown - Messages -->
-                        <div class="dropdown-menu dropdown-menu-end p-3 shadow animated--grow-in"
-                            aria-labelledby="searchDropdown">
-                            <form class="form-inline me-auto w-100 navbar-search">
-                                <div class="input-group">
-                                    <input type="text" class="form-control bg-light border-0 small"
-                                        placeholder="Cari..." aria-label="Search">
-                                    <div class="input-group-append">
-                                        <button class="btn btn-primary" type="button">
-                                            <i class="bi bi-search"></i>
-                                        </button>
-                                    </div>
-                                </div>
-                            </form>
-                        </div>
-                    </li>
-                    <!-- Nav Item - Alerts -->
-                    <li class="nav-item dropdown no-arrow mx-1">
-                        <a class="nav-link dropdown-toggle" href="#" id="alertsDropdown" role="button"
-                            data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
-                            <i class="bi bi-bell"></i>
-                            <!-- Counter - Alerts -->
-                            <span class="badge bg-danger badge-counter">3+</span>
-                        </a>
-                        <!-- Dropdown - Alerts -->
-                        <div class="dropdown-menu dropdown-menu-end shadow animated--grow-in"
-                            aria-labelledby="alertsDropdown">
-                            <h6 class="dropdown-header">Pusat Notifikasi</h6>
-                            <a class="dropdown-item d-flex align-items-center" href="#">
-                                <div class="me-3">
-                                    <div class="icon-circle bg-primary">
-                                        <i class="bi bi-file-earmark-text text-white"></i>
-                                    </div>
-                                </div>
-                                <div>
-                                    <div class="small text-gray-500">12 April 2024</div>
-                                    <span class="font-weight-bold">Laporan bulanan tersedia!</span>
-                                </div>
-                            </a>
-                            <a class="dropdown-item d-flex align-items-center" href="#">
-                                <div class="me-3">
-                                    <div class="icon-circle bg-success">
-                                        <i class="bi bi-check-circle text-white"></i>
-                                    </div>
-                                </div>
-                                <div>
-                                    <div class="small text-gray-500">7 April 2024</div>
-                                    Backup sistem berhasil
-                                </div>
-                            </a>
-                            <a class="dropdown-item d-flex align-items-center" href="#">
-                                <div class="me-3">
-                                    <div class="icon-circle bg-warning">
-                                        <i class="bi bi-exclamation-triangle text-white"></i>
-                                    </div>
-                                </div>
-                                <div>
-                                    <div class="small text-gray-500">2 April 2024</div>
-                                    Peringatan: 5 karyawan belum absen
-                                </div>
-                            </a>
-                            <a class="dropdown-item text-center small text-gray-500" href="#">Lihat semua notifikasi</a>
-                        </div>
-                    </li>
-                    <div class="topbar-divider d-none d-sm-block"></div>
+                <!-- Topbar Account Menu -->
+                <ul class="navbar-nav ms-auto align-items-center">
                     <!-- Nav Item - User Information -->
                     <li class="nav-item dropdown no-arrow">
                         <a class="nav-link dropdown-toggle user-dropdown" href="#" id="userDropdown" role="button"
@@ -673,12 +656,14 @@
                         <!-- Dropdown - User Information -->
                         <div class="dropdown-menu dropdown-menu-end shadow animated--grow-in"
                             aria-labelledby="userDropdown">
-                            <a class="dropdown-item" href="{{ route('admin.profile.show') }}">
+                            <a class="dropdown-item" href="{{ route(Auth::user()->role === 'admin' ? 'admin.profile.show' : 'karyawan.profile.show') }}">
                                 <i class="bi bi-person-circle me-2"></i> Profil
                             </a>
-                            <a class="dropdown-item" href="{{ route('admin.settings.index') }}">
-                                <i class="bi bi-gear me-2"></i> Pengaturan
-                            </a>
+                            @if (Auth::user()->role === 'admin')
+                                <a class="dropdown-item" href="{{ route('admin.settings.index') }}">
+                                    <i class="bi bi-gear me-2"></i> Pengaturan
+                                </a>
+                            @endif
                             <div class="dropdown-divider"></div>
                                 <a class="dropdown-item" href="{{ route('logout') }}"
                                     onclick="event.preventDefault(); document.getElementById('logout-form').submit();">
@@ -689,12 +674,6 @@
                                 @csrf
                             </form>
                         </div>
-                    </li>
-                    <!-- Theme Toggle -->
-                    <li class="nav-item ms-2">
-                        <button class="btn btn-sm theme-toggle" id="themeToggle" title="Toggle Dark/Light Mode">
-                            <i class="bi bi-moon-stars" id="themeIcon"></i>
-                        </button>
                     </li>
                 </ul>
             </div>
@@ -744,11 +723,11 @@
                                 <i class="bi bi-gear"></i> <span>Pengaturan</span>
                             </a>
                         </li>
-                        <li class="nav-item">
+                        <!--<li class="nav-item">
                             <a class="nav-link" href="{{ route('pwa.offline') }}">
                                 <i class="bi bi-wifi-off"></i> <span>Offline Mode</span>
                             </a>
-                        </li>
+                        </li>-->
                         <li class="nav-item">
                             <a class="nav-link {{ request()->routeIs('admin.logs.*') ? 'active' : '' }}" 
                                 href="{{ route('admin.logs.index') }}">
@@ -781,7 +760,7 @@
                         <span>
                             Copyright &copy; 
                             {{ $settings['company_name'] ?? setting('company_name', config('app.name', 'Absensi Karyawan')) }}
-                            <img src="{{ $settings['company_logo'] ?? setting('company_logo', '/images/logo-default.png') }}" 
+                            <img src="{{ $settings['company_logo'] ?? setting('company_logo', '/images/logo_default.png') }}"
                                 alt="Logo Perusahaan" 
                                 style="height: 20px; margin: 0 8px; border-radius: 3px;">
                             {{ date('Y') }}
@@ -802,60 +781,11 @@
         @yield('content')
     @endauth
     
-    <!-- Updated PWA Instructions Modal -->
-    <div class="modal fade" id="pwaInstructionsModal" tabindex="-1" aria-labelledby="pwaInstructionsModalLabel" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h5 class="modal-title" id="pwaInstructionsModalLabel">
-                        <i class="bi bi-info-circle me-2"></i> Cara Install Aplikasi
-                    </h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                </div>
-                <div class="modal-body">
-                    <div class="text-center mb-4">
-                        <i class="bi bi-phone-lg text-primary" style="font-size: 3rem;"></i>
-                    </div>
-                    <div class="mb-3">
-                        <h6><i class="bi bi-android"></i> Untuk Android</h6>
-                        <ol class="ps-3">
-                            <li>Buka browser Chrome</li>
-                            <li>Klik ikon menu (<i class="bi bi-three-dots-vertical"></i>) di pojok kanan atas</li>
-                            <li>Pilih "Install App"</li>
-                        </ol>
-                    </div>
-                    <div class="mb-3">
-                        <h6><i class="bi bi-windows"></i> Untuk Windows</h6>
-                        <ol class="ps-3">
-                            <li>Buka browser Edge</li>
-                            <li>Klik ikon menu (<i class="bi bi-three-dots-vertical"></i>) di pojok kanan atas</li>
-                            <li>Pilih "Install App"</li>
-                        </ol>
-                    </div>
-                    <div class="mb-3">
-                        <h6><i class="bi bi-apple"></i> Untuk iOS</h6>
-                        <ol class="ps-3">
-                            <li>Buka Safari</li>
-                            <li>Klik ikon bagikan (<i class="bi bi-share"></i>) di pojok kanan bawah</li>
-                            <li>Pilih "Tambah ke Layar Beranda"</li>
-                        </ol>
-                    </div>
-                    <div class="alert alert-info">
-                        <i class="bi bi-info-circle me-2"></i>
-                        Setelah diinstal, aplikasi dapat diakses tanpa koneksi internet.
-                    </div>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Tutup</button>
-                </div>
-            </div>
-        </div>
-    </div>
-    
     <!-- Bootstrap JS Bundle with Popper -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-    <!-- jQuery (Optional) -->
-    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    @if (request()->routeIs('karyawan.absensi.qr-code', 'karyawan.absensi.fingerprint'))
+        <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    @endif
     <!-- Custom Scripts -->
     <script>
         document.addEventListener('DOMContentLoaded', function () {
@@ -863,36 +793,6 @@
             const sidebar = document.getElementById('sidebar');
             const sidebarOverlay = document.getElementById('sidebarOverlay');
             const sidebarToggleTop = document.getElementById('sidebarToggleTop');
-            // Theme toggle functionality
-            const themeToggle = document.getElementById('themeToggle');
-            const themeIcon = document.getElementById('themeIcon');
-            
-            // --- Theme Toggle ---
-            // Check for saved theme or respect system preference
-            const savedTheme = localStorage.getItem('theme');
-            const systemPrefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-            const initialTheme = savedTheme || (systemPrefersDark ? 'dark' : 'light');
-            document.documentElement.setAttribute('data-bs-theme', initialTheme);
-            updateThemeIcon(initialTheme);
-            themeToggle.addEventListener('click', () => {
-                const currentTheme = document.documentElement.getAttribute('data-bs-theme');
-                const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
-                document.documentElement.setAttribute('data-bs-theme', newTheme);
-                localStorage.setItem('theme', newTheme);
-                updateThemeIcon(newTheme);
-            });
-            function updateThemeIcon(theme) {
-                if (theme === 'dark') {
-                    themeIcon.classList.remove('bi-moon-stars');
-                    themeIcon.classList.add('bi-brightness-high');
-                    themeIcon.title = 'Switch to Light Mode';
-                } else {
-                    themeIcon.classList.remove('bi-brightness-high');
-                    themeIcon.classList.add('bi-moon-stars');
-                    themeIcon.title = 'Switch to Dark Mode';
-                }
-            }
-            
             // --- Sidebar Toggle (Mobile) ---
             if (sidebarToggleTop && sidebar) {
                 sidebarToggleTop.addEventListener('click', function () {
@@ -912,7 +812,7 @@
             }
             
             // --- Auto-hide alerts ---
-            const alerts = document.querySelectorAll('.alert');
+            const alerts = document.querySelectorAll('.alert:not([data-persistent])');
             alerts.forEach(function(alert) {
                 setTimeout(() => {
                     const bsAlert = bootstrap.Alert.getOrCreateInstance(alert);
@@ -920,18 +820,12 @@
                 }, 5000); // Hide after 5 seconds
             });
             
-            // --- PWA Integration ---
+            // --- PWA Install Prompt ---
             let deferredPrompt;
-            const installPWAButton = document.getElementById('installPWA');
             const installPWABtn = document.getElementById('installPWABtn');
-            const pwaInstructionsModal = document.getElementById('pwaInstructionsModal');
-            
-            // Check if user has seen the modal before (using localStorage)
-            const hasSeenModal = localStorage.getItem('pwa_instructions_seen');
-            
-            // Check if app is already installed (standalone mode)
-            const isStandalone = window.matchMedia('(display-mode: standalone)').matches || 
-                                window.navigator.standalone === true;
+            const installPWAButton = document.getElementById('installPWA');
+            const isStandalone = window.matchMedia('(display-mode: standalone)').matches
+                || window.navigator.standalone === true;
             
             // Register Service Worker
             if ('serviceWorker' in navigator) {
@@ -951,96 +845,36 @@
                 e.preventDefault();
                 deferredPrompt = e;
                 
-                // Only show install button if not already installed and user hasn't seen modal
-                if (!isStandalone && !hasSeenModal) {
+                if (!isStandalone && installPWABtn) {
                     installPWABtn.classList.remove('d-none');
                 }
             });
-            
-            installPWAButton.addEventListener('click', (e) => {
-                if (deferredPrompt) {
-                    deferredPrompt.prompt();
-                    deferredPrompt.userChoice.then((choiceResult) => {
-                        if (choiceResult.outcome === 'accepted') {
-                            console.log('User accepted the A2HS prompt');
-                            // Set flag that user has seen the modal
-                            localStorage.setItem('pwa_instructions_seen', 'true');
-                        } else {
-                            console.log('User dismissed the A2HS prompt');
-                        }
-                        deferredPrompt = null;
-                    });
-                }
-            });
-            
-            window.addEventListener('appinstalled', (evt) => {
-                console.log('PWA was installed');
-                installPWABtn.classList.add('d-none');
-                deferredPrompt = null;
-                // Set flag that user has installed the app
-                localStorage.setItem('pwa_installed', 'true');
-                localStorage.setItem('pwa_instructions_seen', 'true');
-            });
-            
-            // Show PWA instructions modal only if not installed and not seen before
-            const showPWAInstructions = () => {
-                const modal = new bootstrap.Modal(document.getElementById('pwaInstructionsModal'));
-                modal.show();
-                localStorage.setItem('pwa_instructions_seen', 'true');
-            };
-            
-            // Add click event to install button
+
             if (installPWAButton) {
-                installPWAButton.addEventListener('click', showPWAInstructions);
-            }
-            
-            // Check if we're on a mobile device
-            const isMobile = /Android|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
-            if (!isMobile && !hasSeenModal && !isStandalone) {
-                // Show PWA instructions for desktop users after a delay
-                setTimeout(() => {
-                    if (installPWABtn.classList.contains('d-none')) {
-                        showPWAInstructions();
+                installPWAButton.addEventListener('click', async () => {
+                    if (!deferredPrompt) {
+                        return;
                     }
-                }, 3000);
+
+                    deferredPrompt.prompt();
+                    await deferredPrompt.userChoice;
+                    deferredPrompt = null;
+                });
             }
-            
-            // Check if app is running in standalone mode and hide install button
+
+            window.addEventListener('appinstalled', () => {
+                if (installPWABtn) {
+                    installPWABtn.classList.add('d-none');
+                }
+                deferredPrompt = null;
+            });
+
             if (isStandalone) {
-                installPWABtn.classList.add('d-none');
+                if (installPWABtn) {
+                    installPWABtn.classList.add('d-none');
+                }
             }
         });
-        // <!-- Tambahkan ini di bagian script sebelum closing -->
-        @push('scripts')
-        <script>
-            document.addEventListener('DOMContentLoaded', function () {
-                // Check if app is already installed (standalone mode)
-                const isStandalone = window.matchMedia('(display-mode: standalone)').matches || 
-                                    window.navigator.standalone === true;
-                
-                // Check if user has seen the modal before
-                const hasSeenModal = localStorage.getItem('pwa_instructions_seen');
-                
-                // Hide PWA install button if app is already installed
-                const installPWABtn = document.getElementById('installPWABtn');
-                if (isStandalone || hasSeenModal) {
-                    if (installPWABtn) {
-                        installPWABtn.classList.add('d-none');
-                    }
-                }
-                
-                // Also hide the modal trigger if already installed
-                const pwaInstructionsModal = document.getElementById('pwaInstructionsModal');
-                if (isStandalone && pwaInstructionsModal) {
-                    // Remove the modal trigger from login page
-                    const modalTrigger = document.querySelector('[data-bs-target="#pwaInstructionsModal"]');
-                    if (modalTrigger) {
-                        modalTrigger.style.display = 'none';
-                    }
-                }
-            });
-        </script>
-        @endpush
     </script>
     @yield('scripts')
 </body>

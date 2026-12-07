@@ -3,196 +3,388 @@
 @section('title', 'Login - Sistem Absensi Karyawan')
 
 @section('content')
-<div class="login-container">
-    <div class="login-card row g-0">
-        <!-- Kolom Kiri - Keunggulan Sistem -->
-        <div class="col-lg-5 login-left">
-            <div class="login-header">Sistem Absensi Karyawan</div>
-            <div class="login-subtitle">Solusi absensi modern dan efisien</div>
-            
-            <div class="feature-item">
-                <div class="feature-icon">
-                    <i class="bi bi-fingerprint"></i>
-                </div>
-                <div class="feature-text">
-                    <h4>Fingerprint Scan</h4>
-                    <p>Identifikasi karyawan dengan sidik jari untuk keamanan maksimal</p>
-                </div>
-            </div>
-            
-            <div class="feature-item">
-                <div class="feature-icon">
-                    <i class="bi bi-qr-code"></i>
-                </div>
-                <div class="feature-text">
-                    <h4>QR Code Absensi</h4>
-                    <p>Absensi cepat dengan scanning QR code di lokasi</p>
+<main class="login-page">
+    <section class="login-shell" aria-label="Login Sistem Absensi Karyawan">
+        <div class="login-brand-panel">
+            <div class="brand-lockup">
+                <img
+                    class="company-logo"
+                    src="{{ \App\Models\Setting::getCompanyLogo() }}"
+                    alt="Logo {{ \App\Models\Setting::getCompanyName() }}"
+                    onerror="this.onerror=null;this.src='{{ asset('images/logo_default.png') }}';"
+                >
+                <div>
+                    <p class="brand-kicker">PORTAL INTERNAL</p>
+                    <h1>{{ \App\Models\Setting::getCompanyName() }}</h1>
                 </div>
             </div>
-            
-            <div class="feature-item">
-                <div class="feature-icon">
-                    <i class="bi bi-pencil-square"></i>
-                </div>
-                <div class="feature-text">
-                    <h4>Absensi Manual</h4>
-                    <p>Input manual absensi untuk kasus khusus dan fleksibilitas</p>
-                </div>
+            <div class="brand-message">
+                <span class="brand-rule"></span>
+                <p>Absensi dan informasi kerja, dalam satu tempat.</p>
+            </div>
+            <div class="brand-date">
+                <i class="bi bi-calendar3" aria-hidden="true"></i>
+                {{ now()->timezone(\App\Models\Setting::getTimezone())->isoFormat('dddd, D MMMM YYYY') }}
             </div>
         </div>
-        
-        <!-- Kolom Kanan - Form Login -->
-        <div class="col-lg-7 login-right">
-            <div class="text-center mb-4">
-                <i class="bi bi-calendar-check text-primary" style="font-size: 3rem;"></i>
-                <h3 class="mt-3">Selamat Datang</h3>
-                <p>Masuk ke akun Anda untuk melanjutkan</p>
+
+        <div class="login-form-panel">
+            <div class="form-heading">
+                <p class="form-eyebrow">AKSES AMAN</p>
+                <h2>Masuk ke akun</h2>
+                <p>Gunakan email dan password terdaftar untuk melanjutkan.</p>
             </div>
-            
-            @if(session('error'))
-                <div class="alert alert-danger alert-dismissible fade show" role="alert">
+
+            @foreach ([
+                'credentials' => ['danger', 'Gagal masuk'],
+                'inactive' => ['warning', 'Akun tidak aktif'],
+                'throttle' => ['warning', 'Percobaan dibatasi'],
+            ] as $errorKey => [$alertStyle, $alertTitle])
+                @if ($errors->has($errorKey))
+                    <div class="alert alert-{{ $alertStyle }} login-alert" role="alert" data-persistent>
+                        <strong>{{ $alertTitle }}.</strong> {{ $errors->first($errorKey) }}
+                    </div>
+                @endif
+            @endforeach
+
+            @if (session('error'))
+                <div class="alert alert-warning login-alert" role="alert" data-persistent>
                     {{ session('error') }}
-                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
                 </div>
             @endif
-            
+
+            @if ($errors->has('email') || $errors->has('password'))
+                <div class="alert alert-info login-alert" role="alert" data-persistent>
+                    Periksa kembali isian email dan password yang ditandai.
+                </div>
+            @endif
+
             <form method="POST" action="{{ route('login') }}" id="loginForm">
                 @csrf
-                
+
                 <div class="mb-3">
                     <label for="email" class="form-label">Email</label>
-                    <input type="email" class="form-control @error('email') is-invalid @enderror" 
+                    <input type="email" class="form-control @error('email') is-invalid @enderror"
                            id="email" name="email" value="{{ old('email') }}" required autocomplete="email" autofocus>
                     @error('email')
                         <div class="invalid-feedback">{{ $message }}</div>
                     @enderror
                 </div>
-                
-                <div class="mb-3 position-relative">
+
+                <div class="mb-3">
                     <label for="password" class="form-label">Password</label>
-                    <input type="password" class="form-control @error('password') is-invalid @enderror" 
-                           id="password" name="password" required autocomplete="current-password">
-                    <button type="button" class="btn btn-outline-secondary btn-sm position-absolute" 
-                            style="right: 10px; top: 33px; z-index: 10;" 
-                            onclick="togglePasswordVisibility()" id="togglePasswordBtn">
-                        <i class="bi bi-eye" id="togglePasswordIcon"></i>
-                    </button>
+                    <div class="input-group">
+                        <input type="password" class="form-control @error('password') is-invalid @enderror"
+                               id="password" name="password" required autocomplete="current-password">
+                        <button type="button" class="btn btn-outline-secondary password-toggle"
+                                onclick="togglePasswordVisibility()" id="togglePasswordBtn"
+                                aria-label="Tampilkan password" title="Tampilkan password">
+                            <i class="bi bi-eye" id="togglePasswordIcon" aria-hidden="true"></i>
+                        </button>
+                    </div>
                     @error('password')
-                        <div class="invalid-feedback">{{ $message }}</div>
+                        <div class="text-danger small mt-1">{{ $message }}</div>
                     @enderror
                 </div>
-                
-                <div class="mb-3 form-check">
-                    <input type="checkbox" class="form-check-input" id="remember" name="remember">
-                    <label class="form-check-label" for="remember">Ingat Saya</label>
+
+                <div class="d-flex justify-content-between align-items-center mb-4">
+                    <div class="form-check">
+                        <input type="checkbox" class="form-check-input" id="remember" name="remember">
+                        <label class="form-check-label" for="remember">Ingat saya</label>
+                    </div>
                 </div>
-                
-                <button type="submit" class="btn btn-primary w-100 py-2 mb-3">Login</button>
-                
-                <div class="text-center">
-                    <a href="#" class="text-decoration-none text-primary" data-bs-toggle="modal" data-bs-target="#pwaInstructionsModal">
-                        <i class="bi bi-info-circle"></i> Panduan Install Aplikasi
-                    </a>
-                </div>
+
+                <button type="submit" class="btn btn-primary login-submit w-100">
+                    Masuk <i class="bi bi-arrow-right ms-2" aria-hidden="true"></i>
+                </button>
             </form>
-            
-            <div class="login-footer mt-4">
-                <p class="small text-center mb-0">&copy; {{ date('Y') }} Sistem Absensi Karyawan. All rights reserved.</p>
-            </div>
+
+            <p class="login-footer">&copy; {{ date('Y') }} {{ \App\Models\Setting::getCompanyName() }}</p>
         </div>
-    </div>
-</div>
+    </section>
+</main>
 @endsection
 
-@push('styles')
+@section('styles')
 <style>
-    .login-container {
-        min-height: 100vh;
+    .login-page {
+        --login-ink: #172b3a;
+        --login-muted: #667784;
+        --login-teal: #087e78;
+        --login-lime: #d4e977;
+        min-height: calc(100vh - 2rem);
+        display: grid;
+        place-items: center;
+        padding: clamp(1rem, 4vw, 3rem);
+        position: relative;
+        isolation: isolate;
+        overflow: hidden;
+        background:
+            linear-gradient(135deg, #f3f7f5, #eaf2ef 55%, #f5f7f2);
+    }
+
+    .login-page::before {
+        content: "";
+        position: absolute;
+        z-index: -1;
+        inset: -35%;
+        pointer-events: none;
+        background:
+            radial-gradient(ellipse at 22% 30%, rgba(212, 233, 119, .44), transparent 27%),
+            radial-gradient(ellipse at 76% 66%, rgba(8, 126, 120, .2), transparent 32%),
+            radial-gradient(ellipse at 82% 18%, rgba(72, 160, 138, .13), transparent 25%);
+        filter: blur(12px);
+        animation: login-background-drift 18s ease-in-out infinite alternate;
+    }
+
+    .login-shell {
+        position: relative;
+        z-index: 1;
+        display: grid;
+        grid-template-columns: minmax(0, 1.05fr) minmax(360px, .95fr);
+        width: min(100%, 960px);
+        min-height: 560px;
+        overflow: hidden;
+        background: #fff;
+        border: 1px solid rgba(23, 43, 58, .08);
+        border-radius: 12px;
+        box-shadow: 0 28px 70px rgba(23, 43, 58, .13);
+        animation: login-arrive .55s ease-out both;
+    }
+
+    .login-brand-panel {
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        min-height: 100%;
+        padding: clamp(2rem, 5vw, 4rem);
+        color: #fff;
+        background: linear-gradient(145deg, #075b62 0%, #087e78 55%, #1d8b71 100%);
+        position: relative;
+        isolation: isolate;
+    }
+
+    .login-brand-panel::after {
+        content: "";
+        position: absolute;
+        z-index: -1;
+        width: 280px;
+        height: 280px;
+        right: -100px;
+        bottom: 50px;
+        border: 1px solid rgba(255, 255, 255, .2);
+        border-radius: 50%;
+        box-shadow: 0 0 0 35px rgba(255, 255, 255, .04), 0 0 0 70px rgba(255, 255, 255, .035);
+    }
+
+    .brand-lockup {
         display: flex;
         align-items: center;
-        justify-content: center;
-        background: linear-gradient(135deg, #4e73df 0%, #224abe 100%);
-        padding: 20px;
+        gap: 1rem;
+        min-width: 0;
     }
-    .login-card {
-        border-radius: 1rem;
-        box-shadow: 0 1rem 3rem rgba(0, 0, 0, 0.175);
-        overflow: hidden;
-        max-width: 900px;
-        width: 100%;
+
+    .company-logo {
+        width: 68px;
+        height: 68px;
+        flex: 0 0 68px;
+        object-fit: contain;
+        padding: 8px;
+        background: #fff;
+        border-radius: 10px;
     }
-    .login-left {
-        background: linear-gradient(135deg, #4e73df 0%, #224abe 100%);
-        color: white;
-        padding: 2rem;
+
+    .brand-kicker,
+    .form-eyebrow {
+        margin: 0 0 .45rem;
+        font-size: .7rem;
+        font-weight: 700;
+        letter-spacing: 0;
+    }
+
+    .brand-kicker {
+        color: var(--login-lime);
+    }
+
+    .brand-lockup h1 {
+        margin: 0;
+        font-size: clamp(1.15rem, 2.2vw, 1.65rem);
+        line-height: 1.25;
+        overflow-wrap: anywhere;
+    }
+
+    .brand-message {
+        max-width: 330px;
+        margin: auto 0;
+        padding: 4rem 0;
+    }
+
+    .brand-rule {
+        display: block;
+        width: 44px;
+        height: 4px;
+        margin-bottom: 1.25rem;
+        background: var(--login-lime);
+        border-radius: 2px;
+    }
+
+    .brand-message p {
+        margin: 0;
+        font-size: clamp(1.5rem, 3vw, 2.15rem);
+        font-weight: 600;
+        line-height: 1.25;
+    }
+
+    .brand-date {
+        display: flex;
+        align-items: center;
+        gap: .55rem;
+        color: rgba(255, 255, 255, .8);
+        font-size: .875rem;
+    }
+
+    .login-form-panel {
         display: flex;
         flex-direction: column;
         justify-content: center;
+        padding: clamp(2rem, 5vw, 4.5rem);
+        color: var(--login-ink);
     }
-    .login-right {
-        padding: 2rem;
-        background: white;
+
+    .form-heading {
+        margin-bottom: 2rem;
     }
-    .feature-item {
-        display: flex;
-        align-items: flex-start;
-        margin-bottom: 1.5rem;
+
+    .form-eyebrow {
+        color: var(--login-teal);
     }
-    .feature-icon {
-        background: rgba(255, 255, 255, 0.2);
-        width: 40px;
-        height: 40px;
-        border-radius: 50%;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        margin-right: 1rem;
-        flex-shrink: 0;
-    }
-    .feature-text h4 {
-        margin-bottom: 0.3rem;
-        font-weight: 600;
-        font-size: 1rem;
-    }
-    .feature-text p {
-        margin-bottom: 0;
-        opacity: 0.9;
-        font-size: 0.85rem;
-    }
-    .login-header {
-        font-size: 1.5rem;
+
+    .form-heading h2 {
+        margin: 0 0 .6rem;
+        font-size: 2rem;
         font-weight: 700;
-        margin-bottom: 0.5rem;
     }
-    .login-subtitle {
-        opacity: 0.9;
-        margin-bottom: 1.5rem;
-        font-size: 1rem;
+
+    .form-heading > p:last-child {
+        margin: 0;
+        color: var(--login-muted);
+        line-height: 1.5;
     }
+
+    .login-form-panel .form-label {
+        color: var(--login-ink);
+        font-size: .875rem;
+        font-weight: 600;
+    }
+
+    .login-form-panel .form-control {
+        min-height: 48px;
+        border-color: #d6e0e2;
+        border-radius: 6px;
+    }
+
+    .login-form-panel .form-control:focus {
+        border-color: var(--login-teal);
+        box-shadow: 0 0 0 .2rem rgba(8, 126, 120, .12);
+    }
+
+    .login-form-panel .input-group .form-control {
+        border-radius: 6px 0 0 6px;
+    }
+
+    .password-toggle {
+        min-width: 48px;
+        border-color: #d6e0e2;
+        border-radius: 0 6px 6px 0;
+    }
+
+    .forgot-link {
+        color: var(--login-teal);
+        font-size: .85rem;
+        font-weight: 600;
+        text-decoration: none;
+    }
+
+    .forgot-link:hover {
+        text-decoration: underline;
+    }
+
+    .login-submit {
+        min-height: 50px;
+        background: var(--login-teal);
+        border-color: var(--login-teal);
+        border-radius: 6px;
+        font-weight: 700;
+    }
+
+    .login-submit:hover,
+    .login-submit:focus-visible {
+        background: #066760;
+        border-color: #066760;
+    }
+
     .login-footer {
-        margin-top: 1.5rem;
+        margin: 2rem 0 0;
+        color: var(--login-muted);
+        font-size: .8rem;
+        text-align: center;
     }
-    .login-footer p {
-        margin-bottom: 0;
+
+    @keyframes login-arrive {
+        from { opacity: 0; transform: translateY(10px); }
+        to { opacity: 1; transform: translateY(0); }
     }
-    @media (max-width: 991.98px) {
-        .login-card {
-            flex-direction: column;
+
+    @keyframes login-background-drift {
+        from { transform: translate3d(-2%, -1%, 0) rotate(-2deg) scale(1); }
+        to { transform: translate3d(2%, 1%, 0) rotate(2deg) scale(1.08); }
+    }
+
+    @media (max-width: 767.98px) {
+        .login-page {
+            min-height: calc(100vh - 1rem);
+            padding: .75rem;
         }
-        .login-left, .login-right {
-            width: 100%;
+
+        .login-shell {
+            grid-template-columns: minmax(0, 1fr);
+            min-height: 0;
+            max-width: 480px;
         }
-        .login-left {
+
+        .login-brand-panel {
+            min-height: 180px;
+            padding: 1.4rem;
+        }
+
+        .company-logo {
+            width: 54px;
+            height: 54px;
+            flex-basis: 54px;
+        }
+
+        .brand-message {
+            display: none;
+        }
+
+        .brand-date {
+            margin-top: 1.25rem;
+            font-size: .8rem;
+        }
+
+        .login-form-panel {
             padding: 1.5rem;
         }
-        .login-right {
-            padding: 1.5rem;
-        }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .login-shell,
+        .login-page::before { animation: none; }
     }
 </style>
-@endpush
+@endsection
 
-@push('scripts')
+@section('scripts')
 <script>
     function togglePasswordVisibility() {
         const passwordInput = document.getElementById('password');
@@ -209,91 +401,5 @@
         }
     }
     
-    // Validasi password saat input
-    document.addEventListener('DOMContentLoaded', function() {
-        const passwordInput = document.getElementById('password');
-        const loginForm = document.getElementById('loginForm');
-        
-        // Validasi saat input password berubah
-        passwordInput.addEventListener('input', function() {
-            const password = this.value;
-            let isValid = true;
-            let errorMessage = '';
-            
-            // Validasi panjang password (minimal 6 karakter)
-            if (password.length < 6) {
-                isValid = false;
-                errorMessage = 'Password harus minimal 6 karakter';
-            }
-            
-            // Validasi karakter
-            if (!/[A-Za-z]/.test(password)) {
-                isValid = false;
-                errorMessage = 'Password harus mengandung huruf';
-            }
-            
-            if (!/[0-9]/.test(password)) {
-                isValid = false;
-                errorMessage = 'Password harus mengandung angka';
-            }
-            
-            // Tampilkan atau sembunyikan error
-            const invalidFeedback = this.parentNode.querySelector('.invalid-feedback');
-            if (invalidFeedback) {
-                invalidFeedback.textContent = errorMessage;
-                if (!isValid) {
-                    this.classList.add('is-invalid');
-                } else {
-                    this.classList.remove('is-invalid');
-                }
-            }
-        });
-    })
-        
-    // Validasi saat submit form
-    loginForm.addEventListener('submit', function(e) {
-        const password = passwordInput.value;
-        let isValid = true;
-        
-        // Validasi panjang password
-        if (password.length < 6) {
-            isValid = false;
-            passwordInput.classList.add('is-invalid');
-        } else {
-            passwordInput.classList.remove('is-invalid');
-        }
-        
-        if (!isValid) {
-            e.preventDefault();
-            return false;
-        }
-    });
-
-    document.addEventListener('DOMContentLoaded', function () {
-        // Check if app is already installed (standalone mode)
-        const isStandalone = window.matchMedia('(display-mode: standalone)').matches || 
-                            window.navigator.standalone === true;
-        
-        // Check if user has seen the modal before
-        const hasSeenModal = localStorage.getItem('pwa_instructions_seen');
-        
-        // Hide PWA install button if app is already installed
-        const installPWABtn = document.getElementById('installPWABtn');
-        if (isStandalone || hasSeenModal) {
-            if (installPWABtn) {
-                installPWABtn.classList.add('d-none');
-            }
-        }
-        
-        // Also hide the modal trigger if already installed
-        const pwaInstructionsModal = document.getElementById('pwaInstructionsModal');
-        if (isStandalone && pwaInstructionsModal) {
-            // Remove the modal trigger from login page
-            const modalTrigger = document.querySelector('[data-bs-target="#pwaInstructionsModal"]');
-            if (modalTrigger) {
-                modalTrigger.style.display = 'none';
-            }
-        }
-    });
 </script>
-@endpush
+@endsection

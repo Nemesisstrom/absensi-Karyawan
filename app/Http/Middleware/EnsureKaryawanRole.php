@@ -22,8 +22,11 @@ class EnsureKaryawanRole
 
         if (Auth::user()->role !== 'karyawan') {
             abort(403, 'Akses Ditolak.');
-        } 
-        
+        }
+        if (!Auth::user()->is_active) {
+            abort(403, 'Akun tidak aktif.');
+        }
+
         return $next($request);
     }
 }

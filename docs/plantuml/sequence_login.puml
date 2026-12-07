@@ -1,0 +1,49 @@
+@startuml
+title Sequence Login
+autonumber
+
+actor Pengguna
+boundary "Browser / Form Login" as Browser
+control "Route POST /login" as Route
+control "AuthenticatedSessionController" as SessionController
+control "LoginRequest" as LoginRequest
+control "Laravel Auth" as Auth
+database "MySQL: users" as UsersDB
+database "MySQL: employees" as EmployeesDB
+collections "Session" as Session
+
+Pengguna -> Browser : Isi email dan password
+Browser -> Route : POST /login
+Route -> SessionController : store(LoginRequest)
+SessionController -> LoginRequest : authenticate()
+LoginRequest -> LoginRequest : Validasi input dan rate limit
+LoginRequest -> Auth : attempt(email, password)
+Auth -> UsersDB : Cari user berdasarkan kredensial
+UsersDB --> Auth : User atau tidak ditemukan
+Auth --> LoginRequest : Hasil autentikasi
+
+alt Kredensial tidak cocok
+  LoginRequest --> Browser : Kesalahan kredensial
+else Kredensial cocok
+  LoginRequest -> LoginRequest : Periksa users.is_active
+  opt Role karyawan
+    LoginRequest -> EmployeesDB : Cari employee berdasarkan email dan status inactive
+    EmployeesDB --> LoginRequest : Ada/tidak ada akun inactive
+  end
+  alt Akun tidak aktif
+    LoginRequest -> Auth : Logout
+    LoginRequest --> Browser : Pesan akun dinonaktifkan
+  else Akun aktif
+    LoginRequest --> SessionController : Autentikasi berhasil
+    SessionController -> UsersDB : Simpan last_login_at dan last_login_ip
+    SessionController -> Session : Regenerasi session
+    alt role = admin
+      SessionController --> Browser : Redirect /admin/dashboard
+    else role = karyawan
+      SessionController --> Browser : Redirect /karyawan/dashboard
+    else role lain
+      SessionController --> Browser : Redirect RouteServiceProvider::HOME
+    end
+  end
+end
+@enduml

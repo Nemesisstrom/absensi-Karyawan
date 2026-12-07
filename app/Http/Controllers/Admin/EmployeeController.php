@@ -4,11 +4,17 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Employee; // Menggunakan model Employee
+use App\Models\Absensi;
+use App\Models\Setting;
+use App\Models\User;
 use App\Notifications\AbsensiNotification; // Pastikan namespace ini benar
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str; // Untuk membuat slug pada nama file
+use Illuminate\Validation\Rule;
 
 class EmployeeController extends Controller
 {
@@ -18,22 +24,43 @@ class EmployeeController extends Controller
     public function index(Request $request)
     {
         $search = $request->get('search');
+        $query = $this->employeeQuery($request);
 
-        $query = Employee::query(); // Menggunakan model Employee
+        // Mengambil data dengan paginasi
+        $employees = $query->orderBy('name')->paginate(15)->appends(['search' => $search]);
+
+        return view('admin.employees.index', compact('employees'));
+    }
+
+    public function exportPdf(Request $request)
+    {
+        $employees = $this->employeeQuery($request)->orderBy('name')->get();
+        $data = [
+            'employees' => $employees,
+            'company_name' => Setting::getCompanyName(),
+            'generated_at' => now('Asia/Jakarta'),
+            'search' => $request->get('search'),
+        ];
+
+        return Pdf::loadView('admin.employees.pdf', $data)
+            ->setPaper('a4', 'landscape')
+            ->download('daftar-karyawan-' . now()->format('Y-m-d-H-i') . '.pdf');
+    }
+
+    private function employeeQuery(Request $request)
+    {
+        $query = Employee::where('role', 'karyawan');
+        $search = $request->get('search');
 
         if ($search) {
             $query->where(function ($q) use ($search) {
                 $q->where('name', 'like', "%{$search}%")
                     ->orWhere('nip', 'like', "%{$search}%")
                     ->orWhere('email', 'like', "%{$search}%");
-                // Tambahkan kolom lain untuk pencarian jika diperlukan
             });
         }
 
-        // Mengambil data dengan paginasi
-        $employees = $query->orderBy('name')->paginate(15)->appends(['search' => $search]);
-
-        return view('admin.employees.index', compact('employees'));
+        return $query;
     }
 
     /**
@@ -49,12 +76,17 @@ class EmployeeController extends Controller
      */
     public function store(Request $request)
     {
+        $request->merge(['work_schedule_mode' => $request->input('work_schedule_mode', 'company')]);
+        $request->merge([
+            'email' => strtolower(trim((string) $request->input('email'))),
+        ]);
+
         $validatedData = $request->validate([
             // Data Pribadi
             'nik' => 'required|string|max:20|unique:employees',
             'nip' => 'nullable|string|max:20|unique:employees',
             'name' => 'required|string|max:255',
-            'email' => 'required|string|email|max:255|unique:employees',
+            'email' => ['required', 'string', 'email', 'max:255', 'unique:employees,email', 'unique:users,email'],
             'no_hp' => 'nullable|string|max:20',
             'tempat_lahir' => 'nullable|string|max:100',
             'tanggal_lahir' => 'nullable|date',
@@ -68,7 +100,11 @@ class EmployeeController extends Controller
             'departemen' => 'nullable|string|max:100',
             'tanggal_masuk' => 'nullable|date',
             'status' => 'required|in:active,inactive',
-            'role' => 'required|in:karyawan,admin', // Validasi role
+            'work_schedule_mode' => 'required|in:company,custom,none',
+            'work_start_time' => 'required_if:work_schedule_mode,custom|nullable|date_format:H:i',
+            'work_end_time' => 'required_if:work_schedule_mode,custom|nullable|date_format:H:i|after:work_start_time',
+            'work_days' => 'required_if:work_schedule_mode,custom|nullable|array|min:1',
+            'work_days.*' => 'required|integer|between:1,7',
 
             // Akun
             'password' => 'required|string|min:8|confirmed',
@@ -92,32 +128,47 @@ class EmployeeController extends Controller
             $photoPath = $request->file('photo')->storeAs('photos', $fileName, 'public');
         }
 
-        // Buat karyawan baru menggunakan model Employee
-        $employee = Employee::create([
-            // Data Pribadi
-            'nik' => trim($validatedData['nik']),
-            'nip' => trim($validatedData['nip'] ?? null),
-            'name' => trim($validatedData['name']),
-            'email' => strtolower(trim($validatedData['email'])),
-            'no_hp' => trim($validatedData['no_hp'] ?? null),
-            'tempat_lahir' => trim($validatedData['tempat_lahir'] ?? null),
-            'tanggal_lahir' => $validatedData['tanggal_lahir'] ?? null,
-            'jenis_kelamin' => $validatedData['jenis_kelamin'] ?? null,
-            'status_perkawinan' => $validatedData['status_perkawinan'] ?? null,
-            'alamat' => $validatedData['alamat'] ?? null,
-            'pendidikan_terakhir' => trim($validatedData['pendidikan_terakhir'] ?? null),
+        DB::transaction(function () use ($validatedData, $photoPath) {
+            $user = User::create([
+                'name' => trim($validatedData['name']),
+                'email' => $validatedData['email'],
+                'password' => $validatedData['password'],
+                'role' => 'karyawan',
+                'is_active' => $validatedData['status'] === 'active',
+            ]);
 
-            // Data Kepegawaian
-            'jabatan' => trim($validatedData['jabatan'] ?? null),
-            'departemen' => trim($validatedData['departemen'] ?? null),
-            'tanggal_masuk' => $validatedData['tanggal_masuk'] ?? null,
-            'status' => $validatedData['status'],
-            'role' => $validatedData['role'],
+            Employee::create([
+                // Data Pribadi
+                'nik' => trim($validatedData['nik']),
+                'nip' => trim($validatedData['nip'] ?? '') ?: null,
+                'name' => trim($validatedData['name']),
+                'email' => $user->email,
+                'no_hp' => trim($validatedData['no_hp'] ?? '') ?: null,
+                'tempat_lahir' => trim($validatedData['tempat_lahir'] ?? '') ?: null,
+                'tanggal_lahir' => $validatedData['tanggal_lahir'] ?? null,
+                'jenis_kelamin' => $validatedData['jenis_kelamin'] ?? null,
+                'status_perkawinan' => $validatedData['status_perkawinan'] ?? null,
+                'alamat' => $validatedData['alamat'] ?? null,
+                'pendidikan_terakhir' => trim($validatedData['pendidikan_terakhir'] ?? '') ?: null,
 
-            // Akun
-            'password' => Hash::make($validatedData['password']), // Hash password
-            'photo' => $photoPath, // Simpan path foto
-        ]);
+                // Data Kepegawaian
+                'jabatan' => trim($validatedData['jabatan'] ?? '') ?: null,
+                'departemen' => trim($validatedData['departemen'] ?? '') ?: null,
+                'tanggal_masuk' => $validatedData['tanggal_masuk'] ?? null,
+                'status' => $validatedData['status'],
+                'role' => 'karyawan',
+                'work_schedule_mode' => $validatedData['work_schedule_mode'],
+                'work_start_time' => $validatedData['work_schedule_mode'] === 'custom' ? $validatedData['work_start_time'] : null,
+                'work_end_time' => $validatedData['work_schedule_mode'] === 'custom' ? $validatedData['work_end_time'] : null,
+                'work_days' => $validatedData['work_schedule_mode'] === 'custom'
+                    ? implode(',', $validatedData['work_days'])
+                    : null,
+
+                // Akun
+                'password' => $user->password,
+                'photo' => $photoPath, // Simpan path foto
+            ]);
+        });
 
         // Kirim notifikasi ke admin (opsional)
         // Anda mungkin ingin membuat notifikasi khusus untuk pembuatan karyawan
@@ -141,12 +192,33 @@ class EmployeeController extends Controller
      */
     public function show(Employee $employee) // Menggunakan model Employee
     {
-        // Middleware 'auth' dan 'admin' sudah menangani autorisasi
-        // Pengecekan role manual di sini tidak diperlukan lagi
+        abort_unless($employee->role === 'karyawan', 404);
+        $userId = User::where('email', $employee->email)->value('id');
+        $monthStart = now()->startOfMonth()->toDateString();
+        $monthEnd = now()->endOfMonth()->toDateString();
 
-        // Mengembalikan view dengan data karyawan
-        // Semua accessor di model Employee akan otomatis tersedia di view
-        return view('admin.employees.show', compact('employee'));
+        $attendanceQuery = Absensi::query()
+            ->where(function ($query) use ($employee, $userId) {
+                if ($userId) {
+                    $query->where('user_id', $userId);
+                }
+
+                $query->orWhere('employee_id', $employee->id);
+            })
+            ->whereBetween('date', [$monthStart, $monthEnd]);
+
+        $monthlyStats = (clone $attendanceQuery)
+            ->selectRaw(
+                'COALESCE(SUM(CASE WHEN status = ? THEN 1 ELSE 0 END), 0) as hadir, '
+                . 'COALESCE(SUM(CASE WHEN status = ? THEN 1 ELSE 0 END), 0) as terlambat, '
+                . 'COALESCE(SUM(CASE WHEN status = ? THEN 1 ELSE 0 END), 0) as izin, '
+                . 'COALESCE(SUM(CASE WHEN status = ? THEN 1 ELSE 0 END), 0) as sakit, '
+                . 'COALESCE(SUM(CASE WHEN status = ? THEN 1 ELSE 0 END), 0) as alpha',
+                ['hadir', 'terlambat', 'izin', 'sakit', 'alpha']
+            )
+            ->first();
+
+        return view('admin.employees.show', compact('employee', 'monthlyStats'));
     }
 
     /**
@@ -154,6 +226,7 @@ class EmployeeController extends Controller
      */
     public function edit(Employee $employee) // Menggunakan model Employee
     {
+        abort_unless($employee->role === 'karyawan', 404);
         return view('admin.employees.edit', compact('employee'));
     }
 
@@ -162,12 +235,24 @@ class EmployeeController extends Controller
      */
     public function update(Request $request, Employee $employee) // Menggunakan model Employee
     {
+        abort_unless($employee->role === 'karyawan', 404);
+        $request->merge(['work_schedule_mode' => $request->input('work_schedule_mode', 'company')]);
+        $request->merge([
+            'email' => strtolower(trim((string) $request->input('email'))),
+        ]);
+
+        $user = User::where('email', $employee->email)->first();
+        $userEmailRule = Rule::unique('users', 'email');
+        if ($user) {
+            $userEmailRule->ignore($user->id);
+        }
+
         $validatedData = $request->validate([
             // Data Pribadi
             'nik' => 'required|string|max:20|unique:employees,nik,' . $employee->id,
             'nip' => 'nullable|string|max:20|unique:employees,nip,' . $employee->id,
             'name' => 'required|string|max:255',
-            'email' => 'required|string|email|max:255|unique:employees,email,' . $employee->id,
+            'email' => ['required', 'string', 'email', 'max:255', Rule::unique('employees', 'email')->ignore($employee->id), $userEmailRule],
             'no_hp' => 'nullable|string|max:20',
             'tempat_lahir' => 'nullable|string|max:100',
             'tanggal_lahir' => 'nullable|date',
@@ -181,7 +266,11 @@ class EmployeeController extends Controller
             'departemen' => 'nullable|string|max:100',
             'tanggal_masuk' => 'nullable|date',
             'status' => 'required|in:active,inactive',
-            'role' => 'required|in:karyawan,admin', // Validasi role
+            'work_schedule_mode' => 'required|in:company,custom,none',
+            'work_start_time' => 'required_if:work_schedule_mode,custom|nullable|date_format:H:i',
+            'work_end_time' => 'required_if:work_schedule_mode,custom|nullable|date_format:H:i|after:work_start_time',
+            'work_days' => 'required_if:work_schedule_mode,custom|nullable|array|min:1',
+            'work_days.*' => 'required|integer|between:1,7',
 
             // Akun
             'password' => 'nullable|string|min:8|confirmed', // Password bisa kosong jika tidak diubah
@@ -192,23 +281,29 @@ class EmployeeController extends Controller
         $updateData = [
             // Data Pribadi
             'nik' => trim($validatedData['nik']),
-            'nip' => trim($validatedData['nip'] ?? null),
+            'nip' => trim($validatedData['nip'] ?? '') ?: null,
             'name' => trim($validatedData['name']),
             'email' => strtolower(trim($validatedData['email'])),
-            'no_hp' => trim($validatedData['no_hp'] ?? null),
-            'tempat_lahir' => trim($validatedData['tempat_lahir'] ?? null),
+            'no_hp' => trim($validatedData['no_hp'] ?? '') ?: null,
+            'tempat_lahir' => trim($validatedData['tempat_lahir'] ?? '') ?: null,
             'tanggal_lahir' => $validatedData['tanggal_lahir'] ?? null,
             'jenis_kelamin' => $validatedData['jenis_kelamin'] ?? null,
             'status_perkawinan' => $validatedData['status_perkawinan'] ?? null,
             'alamat' => $validatedData['alamat'] ?? null,
-            'pendidikan_terakhir' => trim($validatedData['pendidikan_terakhir'] ?? null),
+            'pendidikan_terakhir' => trim($validatedData['pendidikan_terakhir'] ?? '') ?: null,
 
             // Data Kepegawaian
-            'jabatan' => trim($validatedData['jabatan'] ?? null),
-            'departemen' => trim($validatedData['departemen'] ?? null),
+            'jabatan' => trim($validatedData['jabatan'] ?? '') ?: null,
+            'departemen' => trim($validatedData['departemen'] ?? '') ?: null,
             'tanggal_masuk' => $validatedData['tanggal_masuk'] ?? null,
             'status' => $validatedData['status'],
-            'role' => $validatedData['role'],
+            'role' => 'karyawan',
+            'work_schedule_mode' => $validatedData['work_schedule_mode'],
+            'work_start_time' => $validatedData['work_schedule_mode'] === 'custom' ? $validatedData['work_start_time'] : null,
+            'work_end_time' => $validatedData['work_schedule_mode'] === 'custom' ? $validatedData['work_end_time'] : null,
+            'work_days' => $validatedData['work_schedule_mode'] === 'custom'
+                ? implode(',', $validatedData['work_days'])
+                : null,
         ];
 
         // Proses upload foto jika ada foto baru
@@ -233,8 +328,21 @@ class EmployeeController extends Controller
             $updateData['password'] = Hash::make($validatedData['password']);
         }
 
-        // Update data karyawan
-        $employee->update($updateData);
+        DB::transaction(function () use ($employee, $updateData, $validatedData, $user) {
+            $employee->update($updateData);
+
+            $user = $user ?? new User();
+            $user->name = $employee->name;
+            $user->email = $employee->email;
+            $user->role = $employee->role;
+            $user->is_active = $employee->status === 'active';
+            if (!empty($validatedData['password'])) {
+                $user->password = $validatedData['password'];
+            } elseif (!$user->exists) {
+                $user->password = $employee->password;
+            }
+            $user->save();
+        });
 
         // Kirim notifikasi ke admin (opsional)
         // $admins = Employee::where('role', 'admin')->get();
@@ -257,15 +365,12 @@ class EmployeeController extends Controller
      */
     public function destroy(Employee $employee) // Menggunakan model Employee
     {
+        abort_unless($employee->role === 'karyawan', 404);
         $employeeName = $employee->name;
-
-        // Hapus foto dari storage jika ada
-        if ($employee->photo) {
-            Storage::disk('public')->delete($employee->photo);
-        }
-
-        // Hapus karyawan
-        $employee->delete();
+        DB::transaction(function () use ($employee) {
+            $employee->update(['status' => 'inactive']);
+            User::where('email', $employee->email)->update(['is_active' => false]);
+        });
 
         // Kirim notifikasi ke admin (opsional)
         // $admins = Employee::where('role', 'admin')->get();
@@ -278,7 +383,28 @@ class EmployeeController extends Controller
         // }
 
         return redirect()->route('admin.employees.index')
-            ->with('success', "Karyawan '{$employeeName}' berhasil dihapus.");
+            ->with('success', "Akun karyawan '{$employeeName}' dinonaktifkan; histori tetap tersimpan.");
+    }
+
+    public function setStatus(Request $request, Employee $employee)
+    {
+        abort_unless($employee->role === 'karyawan', 404);
+        $validated = $request->validate([
+            'status' => 'required|in:active,inactive',
+        ]);
+        $active = $validated['status'] === 'active';
+
+        DB::transaction(function () use ($employee, $active) {
+            $employee->update(['status' => $active ? 'active' : 'inactive']);
+            User::where('email', $employee->email)->update(['is_active' => $active]);
+        });
+
+        return redirect()->route('admin.employees.index')->with(
+            'success',
+            $active
+                ? "Akun karyawan '{$employee->name}' berhasil diaktifkan."
+                : "Akun karyawan '{$employee->name}' dinonaktifkan; histori tetap tersimpan."
+        );
     }
 
     /**
@@ -286,6 +412,7 @@ class EmployeeController extends Controller
      */
     public function showDevice(Employee $employee) // Menggunakan model Employee
     {
+        abort_unless($employee->role === 'karyawan', 404);
         // Middleware sudah menangani autorisasi
         return view('admin.employees.device', compact('employee'));
     }
@@ -295,6 +422,7 @@ class EmployeeController extends Controller
      */
     public function resetDevice(Employee $employee) // Menggunakan model Employee
     {
+        abort_unless($employee->role === 'karyawan', 404);
         // Reset hanya field device fingerprint, IP, dan waktu login
         $employee->update([
             'device_fingerprint' => null,

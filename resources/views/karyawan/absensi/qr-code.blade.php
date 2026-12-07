@@ -169,6 +169,7 @@
 <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <script>
 let html5QrCode;
+const locationRestricted = @json($locationRestricted);
 
 function startScanner() {
     $('#scannerModal').modal('show');
@@ -210,12 +211,14 @@ function startScanner() {
 }
 
 function processQRCode(qrData) {
+    const submitScan = (coordinates = {}) => {
     $.ajax({
         url: '{{ route("karyawan.absensi.scan-qr") }}',
         method: 'POST',
         data: {
             _token: '{{ csrf_token() }}',
-            qr_data: qrData
+            qr_data: qrData,
+            ...coordinates
         },
         success: function(response) {
             if (response.success) {
@@ -243,6 +246,35 @@ function processQRCode(qrData) {
             $('#resultModal').modal('show');
         }
     });
+    };
+
+    if (!locationRestricted) {
+        submitScan();
+        return;
+    }
+
+    if (!navigator.geolocation) {
+        showLocationError('Browser ini tidak mendukung akses lokasi.');
+        return;
+    }
+
+    navigator.geolocation.getCurrentPosition(function (position) {
+        submitScan({
+            latitude: position.coords.latitude,
+            longitude: position.coords.longitude
+        });
+    }, function () {
+        showLocationError('Lokasi tidak dapat diakses. Izinkan akses lokasi lalu scan kembali.');
+    }, {
+        enableHighAccuracy: true,
+        timeout: 10000,
+        maximumAge: 0
+    });
+}
+
+function showLocationError(message) {
+    $('#resultContent').html(`<div class="text-danger"><i class="bi bi-exclamation-triangle-fill" style="font-size: 3rem;"></i><h4 class="mt-3">${message}</h4></div>`);
+    $('#resultModal').modal('show');
 }
 
 // Auto refresh QR Code setiap 5 menit

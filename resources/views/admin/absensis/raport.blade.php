@@ -52,7 +52,7 @@
             <div class="col-md-4">
                 <label for="month" class="form-label">Bulan</label>
                 <input type="month" class="form-control" id="month" name="month" 
-                       value="{{ request('month', now()->format('Y-m')) }}">
+                       value="{{ $month }}">
             </div>
             <div class="col-md-4">
                 <label for="employee_id" class="form-label">Karyawan (Opsional)</label>
@@ -106,13 +106,13 @@
                 <div class="row no-gutters align-items-center">
                     <div class="col mr-2">
                         <div class="text-xs font-weight-bold text-success text-uppercase mb-1">
-                            Hadir Bulan Ini
+                            Hadir Bulan Terpilih
                         </div>
                         <div class="h5 mb-0 font-weight-bold text-gray-800">
                             @php
                                 $hadirCount = 0;
                                 foreach($groupedAbsensis as $userAbsensis) {
-                                    $hadirCount += $userAbsensis->where('status', 'hadir')->count();
+                                    $hadirCount += $userAbsensis->whereIn('status', ['hadir', 'terlambat'])->count();
                                 }
                             @endphp
                             {{ $hadirCount }}
@@ -132,7 +132,7 @@
                 <div class="row no-gutters align-items-center">
                     <div class="col mr-2">
                         <div class="text-xs font-weight-bold text-warning text-uppercase mb-1">
-                            Izin/Sakit
+                            Izin/Sakit Bulan Terpilih
                         </div>
                         <div class="h5 mb-0 font-weight-bold text-gray-800">
                             @php
@@ -158,7 +158,7 @@
                 <div class="row no-gutters align-items-center">
                     <div class="col mr-2">
                         <div class="text-xs font-weight-bold text-danger text-uppercase mb-1">
-                            Tidak Hadir
+                            Tidak Hadir Bulan Terpilih
                         </div>
                         <div class="h5 mb-0 font-weight-bold text-gray-800">
                             @php
@@ -224,7 +224,7 @@
                         <td class="text-center">
                             @php
                                 $userAbsensis = $groupedAbsensis->get($employee->id, collect());
-                                $hadirCount = $userAbsensis->where('status', 'hadir')->count();
+                                $hadirCount = $userAbsensis->whereIn('status', ['hadir', 'terlambat'])->count();
                             @endphp
                             <span class="badge bg-success">{{ $hadirCount }}</span>
                         </td>
@@ -291,19 +291,9 @@
         </div>
     </div>
     
-    <!-- Perbaikan pagination disini - hanya tampilkan jika absensis memiliki pages -->
-    @if($absensis instanceof \Illuminate\Pagination\LengthAwarePaginator && $absensis->hasPages())
     <div class="card-footer">
-        <div class="d-flex justify-content-between align-items-center">
-            <div class="text-muted">
-                Menampilkan {{ $absensis->firstItem() }} sampai {{ $absensis->lastItem() }} dari {{ $absensis->total() }} data
-            </div>
-            <div>
-                {{ $absensis->links() }}
-            </div>
-        </div>
+        <div class="text-muted">Menampilkan {{ $absensis->count() }} data absensi untuk {{ \Carbon\Carbon::createFromFormat('!Y-m', $month)->isoFormat('MMMM YYYY') }}.</div>
     </div>
-    @endif
 </div>
 @endsection
 

@@ -3,7 +3,6 @@
 namespace Tests\Feature\Auth;
 
 use App\Models\User;
-use App\Providers\RouteServiceProvider;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -16,6 +15,13 @@ class AuthenticationTest extends TestCase
         $response = $this->get('/login');
 
         $response->assertStatus(200);
+        $response->assertSee('class="company-logo"', false);
+        $response->assertSee('<img', false);
+        $response->assertSee('--login-ink', false);
+        $response->assertSee('function togglePasswordVisibility()', false);
+        $response->assertDontSee('yyyy');
+        $response->assertDontSee('Panduan Install Aplikasi');
+        $response->assertDontSee('pwaInstructionsModal');
     }
 
     public function test_users_can_authenticate_using_the_login_screen(): void
@@ -28,7 +34,7 @@ class AuthenticationTest extends TestCase
         ]);
 
         $this->assertAuthenticated();
-        $response->assertRedirect(RouteServiceProvider::HOME);
+        $response->assertRedirect('/karyawan/dashboard');
     }
 
     public function test_users_can_not_authenticate_with_invalid_password(): void

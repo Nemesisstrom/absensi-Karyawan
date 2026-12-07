@@ -27,20 +27,21 @@ class AuthenticatedSessionController extends Controller
     {
         $request->authenticate();
 
-        // Pastikan kolom ada di tabel users
-    if (\Schema::hasColumn('users', 'last_login_at') &&
-        \Schema::hasColumn('users', 'last_login_ip')) {
-         $user->update([
+        $user = $request->user();
+        $user->forceFill([
             'last_login_at' => now(),
             'last_login_ip' => $request->ip(),
-            // Tambahkan device_fingerprint jika diperlukan dan kolom tersedia
-            // 'device_fingerprint' => $this->generateDeviceFingerprint($request),
-        ]);
-
+        ])->save();
 
         $request->session()->regenerate();
 
-        return redirect()->intended(RouteServiceProvider::HOME);
+        $home = match ($user->role) {
+            'admin' => '/admin/dashboard',
+            'karyawan' => '/karyawan/dashboard',
+            default => RouteServiceProvider::HOME,
+        };
+
+        return redirect()->intended($home);
     }
 
     /**

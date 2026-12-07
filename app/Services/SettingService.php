@@ -127,6 +127,9 @@ class SettingService
             'time_format'         => $this->getTimeFormat(),
             'office_location'     => $this->getOfficeLocation(),
             'tolerance_radius'    => $this->getToleranceRadius(),
+            'attendance_location_mode' => $this->get('attendance_location_mode', 'restricted'),
+            'work_days' => $this->get('work_days', '1,2,3,4,5'),
+            'holiday_dates' => $this->get('holiday_dates', ''),
             'whatsapp_group'      => $this->getWhatsAppGroup(),
         ];
     }

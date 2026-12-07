@@ -1,0 +1,67 @@
+@startuml
+title Sequence Check-in dan Check-out
+autonumber
+
+actor Karyawan
+boundary "Dashboard / Form Absensi" as Browser
+control "Route POST /karyawan/absensi/store" as Route
+control "Middleware auth + role:karyawan" as Middleware
+control "Karyawan AbsensiController.store" as AttendanceController
+control "AttendanceScheduleService" as Schedule
+control "AttendanceLocationService" as Location
+database "MySQL: settings" as SettingsDB
+database "MySQL: users / employees" as UsersDB
+database "MySQL: absensis" as AttendanceDB
+
+Karyawan -> Browser : Pilih Check-in atau Check-out
+Browser -> Route : POST type, koordinat, location
+Route -> Middleware : Periksa login dan role
+Middleware -> AttendanceController : Teruskan request
+AttendanceController -> AttendanceController : Validasi type dan koordinat
+AttendanceController -> Schedule : isScheduledWorkday(tanggal, user)
+Schedule -> SettingsDB : Baca jadwal kerja dan hari libur
+Schedule -> UsersDB : Baca jadwal karyawan berdasar email (jika ada)
+Schedule --> AttendanceController : Hari kerja atau bukan
+
+alt Bukan hari kerja
+  AttendanceController --> Browser : Tolak absensi
+else Hari kerja
+  AttendanceController -> Schedule : hasApprovedLeave(user_id, tanggal)
+  Schedule -> AttendanceDB : Periksa cuti yang disetujui
+  AttendanceDB --> Schedule : Ada/tidak ada
+  Schedule --> AttendanceController : Hasil pemeriksaan cuti
+  alt Cuti disetujui
+    AttendanceController --> Browser : Tolak absensi
+  else Tidak ada cuti disetujui
+    AttendanceController -> Location : allowsAttendance(latitude, longitude)
+    Location -> SettingsDB : Baca mode, lokasi kantor, radius
+    Location --> AttendanceController : Lokasi diizinkan/ditolak
+    alt Lokasi ditolak
+      AttendanceController --> Browser : Tolak absensi
+    else Lokasi diizinkan
+      AttendanceController -> AttendanceDB : Ambil absensi user_id + date
+      AttendanceDB --> AttendanceController : Record absensi hari ini
+      alt type = in
+        AttendanceController -> Schedule : canCheckInAt(waktu, user)
+        Schedule --> AttendanceController : Hasil jendela waktu
+        alt Belum check-in dan waktu diizinkan
+          AttendanceController -> AttendanceController : statusForCheckIn (hadir/terlambat)
+          AttendanceController -> AttendanceDB : Simpan check_in, location_in, status
+          AttendanceController --> Browser : Berhasil check-in
+        else Check-in duplikat/di luar waktu
+          AttendanceController --> Browser : Tolak check-in
+        end
+      else type = out
+        AttendanceController -> Schedule : canCheckOutAt(waktu, user)
+        Schedule --> AttendanceController : Hasil jendela waktu
+        alt Sudah check-in, belum check-out, waktu diizinkan
+          AttendanceController -> AttendanceDB : Simpan check_out dan location_out
+          AttendanceController --> Browser : Berhasil check-out
+        else Belum check-in/duplikat/di luar waktu
+          AttendanceController --> Browser : Tolak check-out
+        end
+      end
+    end
+  end
+end
+@enduml

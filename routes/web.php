@@ -1,7 +1,7 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Auth\ForgotPasswordController;
 use App\Http\Controllers\Auth\ResetPasswordController;
 use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
@@ -18,9 +18,9 @@ use App\Http\Controllers\Admin\LogController;
 
 
 // Authentication Routes
-Route::get('/login', [LoginController::class, 'showLoginForm'])->name('login');
-Route::post('/login', [LoginController::class, 'login']);
-Route::post('/logout', [LoginController::class, 'logout'])->name('logout');
+Route::get('/login', [AuthenticatedSessionController::class, 'create'])->name('login');
+Route::post('/login', [AuthenticatedSessionController::class, 'store']);
+Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])->name('logout');
 
 // Password Reset Routes
 Route::get('/password/reset', [ForgotPasswordController::class, 'showLinkRequestForm'])->name('password.request');
@@ -33,12 +33,17 @@ Route::middleware(['auth'])->group(function () {
     // Admin Routes
     Route::middleware(['role:admin'])->prefix('admin')->name('admin.')->group(function () {
         Route::get('/dashboard', [AdminDashboardController::class, 'index'])->name('dashboard');
+        Route::get('/employees/export-pdf', [EmployeeController::class, 'exportPdf'])->name('employees.export-pdf');
         Route::resource('employees', EmployeeController::class);
+        Route::patch('/employees/{employee}/status', [EmployeeController::class, 'setStatus'])->name('employees.status');
         Route::post('/employees/{employee}/reset-device', [EmployeeController::class, 'resetDevice'])->name('employees.reset-device');
         Route::get('/employees/{employee}/device', [EmployeeController::class, 'showDevice'])->name('employees.device');
         Route::get('/absensis', [AdminAbsensiController::class, 'index'])->name('absensis.index');
         Route::get('/absensis/raport', [AdminAbsensiController::class, 'raport'])->name('absensis.raport');
         Route::post('/absensis/manual', [AdminAbsensiController::class, 'manualAttendance'])->name('absensis.manual');
+        Route::post('/leave-requests/{requestId}/{decision}', [AdminAbsensiController::class, 'decideLeaveRequest'])
+            ->whereIn('decision', ['approve', 'reject'])
+            ->name('leave-requests.decide');
         
         // Profil Routes untuk Admin
         Route::get('/profile', [AdminProfileController::class, 'show'])->name('profile.show');
@@ -72,9 +77,15 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/absensi/qr-code', [KaryawanAbsensiController::class, 'qrCode'])->name('absensi.qr-code');
         Route::get('/absensi/fingerprint', [KaryawanAbsensiController::class, 'fingerprint'])->name('absensi.fingerprint');
         Route::post('/absensi/store', [KaryawanAbsensiController::class, 'store'])->name('absensi.store');
+        Route::post('/absensi/pengajuan-izin', [KaryawanAbsensiController::class, 'submitLeaveRequest'])->name('absensi.leave-request');
         Route::post('/absensi/scan-qr', [KaryawanAbsensiController::class, 'scanQRCode'])->name('absensi.scan-qr');
         Route::post('/absensi/store-fingerprint', [KaryawanAbsensiController::class, 'storeFingerprint'])->name('absensi.store-fingerprint');
         Route::post('/absensi/reset-device', [KaryawanAbsensiController::class, 'resetDevice'])->name('absensi.reset-device');
+
+        Route::get('/profile', [KaryawanProfileController::class, 'show'])->name('profile.show');
+        Route::get('/profile/edit', [KaryawanProfileController::class, 'edit'])->name('profile.edit');
+        Route::put('/profile/update', [KaryawanProfileController::class, 'update'])->name('profile.update');
+        Route::put('/profile/password', [KaryawanProfileController::class, 'updatePassword'])->name('profile.password');
     });
 });
 

@@ -19,8 +19,7 @@ return new class extends Migration
             $table->time('check_out')->nullable();
             $table->string('location_in')->nullable();
             $table->string('location_out')->nullable();
-            // Pastikan kolom status cukup panjang untuk menyimpan 'terlambat'
-            $table->enum('status', ['hadir', 'alpha', 'terlambat'])->default('alpha');
+            $table->string('status')->default('alpha');
             // Kolom untuk menyimpan durasi kerja jika dihitung
             $table->decimal('working_hours', 5, 2)->nullable(); 
             $table->timestamps();

@@ -1,0 +1,130 @@
+@startuml
+title ERD - Sistem Informasi Absensi Karyawan
+hide circle
+skinparam linetype ortho
+
+entity "users" as users {
+  * id : BIGINT <<key>>
+  --
+  name : VARCHAR
+  email : VARCHAR
+  email_verified_at : TIMESTAMP
+  password : VARCHAR
+  role : VARCHAR
+  device_token : VARCHAR
+  device_fingerprint : VARCHAR
+  profile_photo_path : VARCHAR
+  phone_number : VARCHAR
+  last_login_ip : VARCHAR
+  last_login_at : TIMESTAMP
+  is_active : BOOLEAN
+  remember_token : VARCHAR
+  created_at : TIMESTAMP
+  updated_at : TIMESTAMP
+}
+
+entity "employees" as employees {
+  * id : BIGINT <<key>>
+  --
+  nik : VARCHAR
+  nip : VARCHAR
+  name : VARCHAR
+  email : VARCHAR
+  email_verified_at : TIMESTAMP
+  password : VARCHAR
+  no_hp : VARCHAR
+  tempat_lahir : VARCHAR
+  tanggal_lahir : DATE
+  jenis_kelamin : VARCHAR
+  status_perkawinan : VARCHAR
+  alamat : TEXT
+  pendidikan_terakhir : VARCHAR
+  jabatan : VARCHAR
+  departemen : VARCHAR
+  tanggal_masuk : DATE
+  status : VARCHAR
+  role : VARCHAR
+  device_fingerprint : VARCHAR
+  last_login_ip : VARCHAR
+  last_login_at : TIMESTAMP
+  photo : VARCHAR
+  work_schedule_mode : VARCHAR
+  work_start_time : TIME
+  work_end_time : TIME
+  work_days : VARCHAR
+  remember_token : VARCHAR
+  created_at : TIMESTAMP
+  updated_at : TIMESTAMP
+}
+
+entity "absensis" as absensis {
+  * id : BIGINT <<key>>
+  --
+  user_id : BIGINT
+  employee_id : BIGINT
+  date : DATE
+  check_in : TIME
+  check_out : TIME
+  location_in : VARCHAR
+  location_out : VARCHAR
+  status : VARCHAR
+  working_hours : DECIMAL
+  keterangan : VARCHAR
+  leave_request_id : VARCHAR
+  leave_type : VARCHAR
+  leave_status : VARCHAR
+  leave_reason : VARCHAR
+  leave_requested_at : TIMESTAMP
+  leave_decided_by : BIGINT
+  leave_decided_at : TIMESTAMP
+  created_at : TIMESTAMP
+  updated_at : TIMESTAMP
+}
+
+entity "settings" as settings {
+  * id : BIGINT <<key>>
+  --
+  key : VARCHAR
+  value : TEXT
+  created_at : TIMESTAMP
+  updated_at : TIMESTAMP
+}
+
+entity "activity_logs" as activity_logs {
+  * id : BIGINT <<key>>
+  --
+  user_id : BIGINT
+  employee_id : BIGINT
+  action : VARCHAR
+  description : TEXT
+  ip_address : VARCHAR
+  user_agent : TEXT
+  created_at : TIMESTAMP
+  updated_at : TIMESTAMP
+}
+
+users ||--o{ absensis : "user_id"
+employees |o--o{ absensis : "employee_id"
+users |o--o{ absensis : "leave_decided_by"
+users |o--o{ activity_logs : "user_id"
+employees |o--o{ activity_logs : "employee_id"
+
+note bottom of users
+  role is constrained to Admin and Karyawan
+  by the users table migration.
+  email has a unique constraint.
+end note
+
+note bottom of employees
+  No users-to-employees foreign key is declared.
+  Application code also looks up employee data by email.
+  nik and email have unique constraints.
+end note
+
+note bottom of settings
+  absensis has a composite unique key on (user_id, date).
+  settings.key has a unique constraint.
+  Table columns and foreign keys follow migrations.
+  Auth framework support tables are omitted here.
+end note
+@enduml

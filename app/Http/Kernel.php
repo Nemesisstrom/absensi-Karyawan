@@ -64,8 +64,8 @@ class Kernel extends HttpKernel
         'signed' => \App\Http\Middleware\ValidateSignature::class,
         'throttle' => \Illuminate\Routing\Middleware\ThrottleRequests::class,
         'verified' => \Illuminate\Auth\Middleware\EnsureEmailIsVerified::class,
-        'role' => \App\Http\Middleware\RoleMiddleware::class,
         'device.fingerprint' => \App\Http\Middleware\DeviceFingerprintMiddleware::class,
+        'active' => \App\Http\Middleware\EnsureActiveUser::class,
         'role' => \App\Http\Middleware\EnsureUserRole::class,
         'karyawan' => \App\Http\Middleware\EnsureKaryawanRole::class,
     ];

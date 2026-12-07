@@ -1,0 +1,35 @@
+@startuml
+title Activity Pembuatan Laporan Absensi
+
+|Admin|
+start
+:Buka menu Laporan;
+:Pilih tanggal mulai dan selesai;
+:Opsional memilih karyawan;
+:Pilih PDF atau Excel;
+:Kirim permintaan generate;
+
+|Aplikasi|
+:Validasi periode, karyawan, dan format;
+if (Input valid?) then (Ya)
+  :Ambil absensi dalam periode beserta user;
+  if (Karyawan dipilih?) then (Ya)
+    :Filter berdasarkan user_id;
+  endif
+  :Filter baris sesuai kelayakan laporan;
+  if (Format?) then (PDF)
+    :Siapkan data perusahaan, periode, dan karyawan;
+    :Render view laporan PDF;
+    :Kirim file PDF untuk diunduh;
+  else (Excel)
+    :Buat isi file Excel dari data laporan;
+    :Kirim file Excel untuk diunduh;
+  endif
+else (Tidak)
+  :Kembalikan kesalahan validasi;
+endif
+
+|Admin|
+:Menerima file atau pesan validasi;
+stop
+@enduml

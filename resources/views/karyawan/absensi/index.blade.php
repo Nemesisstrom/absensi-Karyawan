@@ -44,8 +44,8 @@
                 <td>{{ $absensi->check_in_formatted }}</td>
                 <td>{{ $absensi->check_out_formatted }}</td>
                 <td>
-                    <span class="badge bg-{{ $absensi->status == 'hadir' ? 'success' : ($absensi->status == 'alpha' ? 'danger' : 'warning') }}">
-                        {{ ucfirst($absensi->status) }}
+                    <span class="badge bg-{{ $absensi->leave_status == 'pending' ? 'info' : ($absensi->status == 'hadir' ? 'success' : ($absensi->status == 'alpha' ? 'danger' : 'warning')) }}">
+                        {{ $absensi->leave_status == 'pending' ? 'Menunggu persetujuan ' . ucfirst($absensi->leave_type) : ucfirst($absensi->status) }}
                     </span>
                 </td>
                 <td>{{ $absensi->working_hours }} jam</td>

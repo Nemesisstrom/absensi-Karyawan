@@ -36,7 +36,7 @@
                     <i class="bi bi-pencil-square"></i>
                 </div>
                 <div class="feature-text">
-                    <h4>Absensi Manual</h4>
+                    <h4>Absensi</h4>
                 </div>
             </div>
         </div>

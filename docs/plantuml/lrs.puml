@@ -1,0 +1,116 @@
+@startuml
+title LRS - Sistem Informasi Absensi Karyawan
+hide methods
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+
+class users <<table>> {
+  +id : BIGINT <<key>>
+  name : VARCHAR
+  email : VARCHAR
+  email_verified_at : TIMESTAMP
+  password : VARCHAR
+  role : VARCHAR
+  device_token : VARCHAR
+  device_fingerprint : VARCHAR
+  profile_photo_path : VARCHAR
+  phone_number : VARCHAR
+  last_login_ip : VARCHAR
+  last_login_at : TIMESTAMP
+  is_active : BOOLEAN
+  remember_token : VARCHAR
+  created_at : TIMESTAMP
+  updated_at : TIMESTAMP
+}
+
+class employees <<table>> {
+  +id : BIGINT <<key>>
+  nik : VARCHAR
+  nip : VARCHAR
+  name : VARCHAR
+  email : VARCHAR
+  email_verified_at : TIMESTAMP
+  password : VARCHAR
+  no_hp : VARCHAR
+  tempat_lahir : VARCHAR
+  tanggal_lahir : DATE
+  jenis_kelamin : VARCHAR
+  status_perkawinan : VARCHAR
+  alamat : TEXT
+  pendidikan_terakhir : VARCHAR
+  jabatan : VARCHAR
+  departemen : VARCHAR
+  tanggal_masuk : DATE
+  status : VARCHAR
+  role : VARCHAR
+  device_fingerprint : VARCHAR
+  last_login_ip : VARCHAR
+  last_login_at : TIMESTAMP
+  photo : VARCHAR
+  work_schedule_mode : VARCHAR
+  work_start_time : TIME
+  work_end_time : TIME
+  work_days : VARCHAR
+  remember_token : VARCHAR
+  created_at : TIMESTAMP
+  updated_at : TIMESTAMP
+}
+
+class absensis <<table>> {
+  +id : BIGINT <<key>>
+  user_id : BIGINT
+  employee_id : BIGINT
+  date : DATE
+  check_in : TIME
+  check_out : TIME
+  location_in : VARCHAR
+  location_out : VARCHAR
+  status : VARCHAR
+  working_hours : DECIMAL
+  keterangan : VARCHAR
+  leave_request_id : VARCHAR
+  leave_type : VARCHAR
+  leave_status : VARCHAR
+  leave_reason : VARCHAR
+  leave_requested_at : TIMESTAMP
+  leave_decided_by : BIGINT
+  leave_decided_at : TIMESTAMP
+  created_at : TIMESTAMP
+  updated_at : TIMESTAMP
+}
+
+class settings <<table>> {
+  +id : BIGINT <<key>>
+  key : VARCHAR
+  value : TEXT
+  created_at : TIMESTAMP
+  updated_at : TIMESTAMP
+}
+
+class activity_logs <<table>> {
+  +id : BIGINT <<key>>
+  user_id : BIGINT
+  employee_id : BIGINT
+  action : VARCHAR
+  description : TEXT
+  ip_address : VARCHAR
+  user_agent : TEXT
+  created_at : TIMESTAMP
+  updated_at : TIMESTAMP
+}
+
+users "1" -- "0..*" absensis : user_id
+employees "0..1" -- "0..*" absensis : employee_id
+users "0..1" -- "0..*" absensis : leave_decided_by
+users "0..1" -- "0..*" activity_logs : user_id
+employees "0..1" -- "0..*" activity_logs : employee_id
+
+note bottom
+  Source: migrations and application models.
+  The email correspondence between users and employees is not a database FK.
+  absensis has UNIQUE(user_id, date).
+  Nullable columns, unique constraints, and enumerated values follow the migrations.
+  role values for users and employees are Admin and Karyawan.
+  Framework authentication/support tables are not included in this domain LRS.
+end note
+@enduml

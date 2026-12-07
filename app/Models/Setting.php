@@ -78,7 +78,7 @@ class Setting extends Model
 
     public static function getToleranceRadius()
     {
-        return (int) self::getValue('tolerance_radius', 100);
+        return min(100000, (int) self::getValue('tolerance_radius', 100));
     }
 
     // 🔹 Notifikasi

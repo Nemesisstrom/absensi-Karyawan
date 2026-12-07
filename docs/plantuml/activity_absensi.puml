@@ -1,0 +1,61 @@
+@startuml
+title Activity Absensi Check-in dan Check-out
+
+|Karyawan|
+start
+:Pilih Check-in atau Check-out;
+:Kirim tipe absensi dan koordinat;
+
+|Aplikasi|
+:Validasi tipe dan koordinat;
+if (Input valid?) then (Ya)
+  :Periksa hari kerja terjadwal;
+  if (Hari kerja?) then (Ya)
+    :Periksa cuti disetujui;
+    if (Ada cuti disetujui?) then (Tidak)
+      :Validasi lokasi sesuai pengaturan;
+      if (Lokasi diizinkan?) then (Ya)
+        :Ambil atau buat absensi user untuk tanggal ini;
+        if (Jenis absensi?) then (Check-in)
+          :Periksa jendela waktu check-in;
+          if (Sudah check-in?) then (Ya)
+            :Tolak duplikasi;
+          else (Tidak)
+            if (Di dalam jendela waktu?) then (Ya)
+              :Simpan check_in dan location_in;
+              :Hitung status hadir/terlambat otomatis;
+            else (Tidak)
+              :Tolak absensi di luar waktu;
+            endif
+          endif
+        else (Check-out)
+          :Periksa jendela waktu check-out;
+          if (Check-in sudah tercatat?) then (Ya)
+            if (Sudah check-out?) then (Ya)
+              :Tolak duplikasi;
+            else (Tidak)
+              if (Di dalam jendela waktu?) then (Ya)
+                :Simpan check_out dan location_out;
+              else (Tidak)
+                :Tolak absensi di luar waktu;
+              endif
+            endif
+          else (Tidak)
+            :Tolak karena belum check-in;
+          endif
+        endif
+      else (Tidak)
+        :Tolak lokasi absensi;
+      endif
+    else (Ya)
+      :Tolak absensi pada tanggal cuti;
+    endif
+  else (Tidak)
+    :Tolak pada hari libur/nonkerja;
+  endif
+else (Tidak)
+  :Tampilkan kesalahan validasi;
+endif
+:Tampilkan hasil kepada Karyawan;
+stop
+@enduml

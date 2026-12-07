@@ -1,0 +1,34 @@
+@startuml
+title Sequence Pembuatan Laporan Absensi PDF
+autonumber
+
+actor Admin
+boundary "Halaman Filter Laporan" as Browser
+control "Route POST /admin/reports/generate" as Route
+control "Middleware auth + role:admin" as Middleware
+control "Admin ReportController.generate" as ReportController
+control "AttendanceScheduleService" as Schedule
+database "MySQL: absensis" as AttendanceDB
+database "MySQL: users" as UsersDB
+control "View admin.reports.pdf" as PDFView
+
+Admin -> Browser : Pilih periode, opsional karyawan, format PDF
+Browser -> Route : POST start_date, end_date, employee_id, format
+Route -> Middleware : Periksa login dan role Admin
+Middleware -> ReportController : generate(request)
+ReportController -> ReportController : Validasi periode, karyawan, format
+ReportController -> ReportController : Siapkan query periode dan filter karyawan opsional
+ReportController -> AttendanceDB : Ambil absensis dalam rentang tanggal dan filter user_id
+AttendanceDB --> ReportController : Baris absensi
+ReportController -> UsersDB : Muat relasi user dan nama karyawan
+UsersDB --> ReportController : Data user
+ReportController -> Schedule : eligibleReportRows(absensi)
+Schedule --> ReportController : Baris laporan yang memenuhi syarat
+ReportController -> UsersDB : Ambil nama karyawan terpilih (jika dipilih)
+UsersDB --> ReportController : Nama karyawan atau tidak ditemukan
+ReportController -> ReportController : Siapkan periode, perusahaan, waktu cetak
+ReportController -> PDFView : Render dengan data laporan
+PDFView --> ReportController : Dokumen laporan
+ReportController --> Browser : Download laporan-absensi-*.pdf
+Browser --> Admin : File PDF
+@enduml

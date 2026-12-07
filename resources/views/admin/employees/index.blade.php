@@ -7,12 +7,12 @@
     <h1 class="h2">👥 Daftar Karyawan</h1>
     <div class="btn-toolbar mb-2 mb-md-0">
         <div class="btn-group me-2">
+            <a href="{{ route('admin.employees.export-pdf', request()->only('search')) }}" class="btn btn-sm btn-outline-danger">
+                <i class="bi bi-file-earmark-pdf"></i> Export PDF
+            </a>
             <a href="{{ route('admin.employees.create') }}" class="btn btn-sm btn-primary">
                 <i class="bi bi-person-plus"></i> Tambah Karyawan
             </a>
-            <button class="btn btn-sm btn-outline-secondary">
-                <i class="bi bi-download"></i> Export
-            </button>
         </div>
     </div>
 </div>
@@ -99,12 +99,14 @@
                                 <a href="{{ route('admin.employees.edit', $employee->id) }}" class="btn btn-outline-warning" title="Edit">
                                     <i class="bi bi-pencil"></i>
                                 </a>
-                                <a href="{{ route('admin.employees.device', $employee->id) }}" class="btn btn-outline-info" title="Lihat Device">
-                                    <i class="bi bi-phone"></i>
-                                </a>
-                                <button type="button" class="btn btn-outline-danger" title="Hapus" onclick="confirmDelete({{ $employee->id }}, '{{ $employee->name }}')">
-                                    <i class="bi bi-trash"></i>
-                                </button>
+                                <form action="{{ route('admin.employees.status', $employee) }}" method="POST" class="d-inline">
+                                    @csrf
+                                    @method('PATCH')
+                                    <input type="hidden" name="status" value="{{ $employee->status === 'active' ? 'inactive' : 'active' }}">
+                                    <button type="submit" class="btn btn-outline-{{ $employee->status === 'active' ? 'danger' : 'success' }}" title="{{ $employee->status === 'active' ? 'Nonaktifkan' : 'Aktifkan' }}" data-confirm="{{ $employee->status === 'active' ? 'Nonaktifkan' : 'Aktifkan' }} akun karyawan {{ $employee->name }}?">
+                                        <i class="bi bi-person-{{ $employee->status === 'active' ? 'x' : 'check' }}"></i>
+                                    </button>
+                                </form>
                             </div>
                         </td>
                     </tr>
@@ -131,21 +133,16 @@
     </div>
 </div>
 
-<!-- Form Hapus Tersembunyi -->
-<form id="delete-form" method="POST" style="display: none;">
-    @csrf
-    @method('DELETE')
-</form>
 @endsection
 
 @section('scripts')
 <script>
-    function confirmDelete(id, name) {
-        if (confirm(`Apakah Anda yakin ingin menghapus karyawan "${name}"?`)) {
-            const form = document.getElementById('delete-form');
-            form.action = `{{ url('admin/employees') }}/${id}`;
-            form.submit();
+document.querySelectorAll('form[action*="/status"]').forEach(form => {
+    form.addEventListener('submit', event => {
+        if (!confirm(form.querySelector('[data-confirm]').dataset.confirm)) {
+            event.preventDefault();
         }
-    }
+    });
+});
 </script>
 @endsection

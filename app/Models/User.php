@@ -12,6 +12,10 @@ class User extends Authenticatable
 {
     use HasApiTokens, HasFactory, Notifiable;
 
+    protected $attributes = [
+        'is_active' => true,
+    ];
+
     /**
      * The attributes that are mass assignable.
      *
@@ -26,6 +30,7 @@ class User extends Authenticatable
         'last_login_ip',
         'last_login_at',
         'profile_photo_path', // Tambahkan field ini
+        'is_active',
     ];
 
     /**
@@ -47,6 +52,7 @@ class User extends Authenticatable
         'email_verified_at' => 'datetime',
         'password' => 'hashed',
         'last_login_at' => 'datetime',
+        'is_active' => 'boolean',
     ];
 
     // Method untuk mengecek apakah user adalah admin

@@ -13,9 +13,14 @@
             <a href="{{ route('admin.employees.edit', $employee->id) }}" class="btn btn-sm btn-warning">
                 <i class="bi bi-pencil"></i> Edit
             </a>
-            <button type="button" class="btn btn-sm btn-danger" onclick="confirmDelete({{ $employee->id }}, '{{ $employee->name }}')">
-                <i class="bi bi-trash"></i> Hapus
-            </button>
+            <form action="{{ route('admin.employees.status', $employee) }}" method="POST" class="d-inline">
+                @csrf
+                @method('PATCH')
+                <input type="hidden" name="status" value="{{ $employee->status === 'active' ? 'inactive' : 'active' }}">
+                <button type="submit" class="btn btn-sm btn-{{ $employee->status === 'active' ? 'danger' : 'success' }}" data-confirm="{{ $employee->status === 'active' ? 'Nonaktifkan' : 'Aktifkan' }} akun karyawan {{ $employee->name }}?">
+                    <i class="bi bi-person-{{ $employee->status === 'active' ? 'x' : 'check' }}"></i> {{ $employee->status === 'active' ? 'Nonaktifkan' : 'Aktifkan' }}
+                </button>
+            </form>
         </div>
     </div>
 </div>
@@ -50,44 +55,73 @@
                 <p class="text-muted mb-1">{{ $employee->jabatan ?? '-' }}</p>
                 <p class="text-muted">{{ $employee->departemen ?? '-' }}</p>
                 
-                <div class="d-grid gap-2">
-                    <button class="btn btn-outline-primary btn-sm">
-                        <i class="bi bi-envelope"></i> Kirim Email
-                    </button>
-                    <button class="btn btn-outline-success btn-sm">
-                        <i class="bi bi-whatsapp"></i> Kirim WhatsApp
-                    </button>
-                </div>
             </div>
         </div>
 
         <div class="card shadow-sm">
             <div class="card-header bg-white">
-                <h5 class="mb-0"><i class="bi bi-bar-chart"></i> Statistik Bulan Ini</h5>
+                <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
+                    <h5 class="mb-0"><i class="bi bi-bar-chart me-1"></i> Statistik Bulan Ini</h5>
+                    <span class="small text-muted">{{ now()->isoFormat('MMMM YYYY') }}</span>
+                </div>
             </div>
             <div class="card-body">
-                <div class="row text-center">
-                    <div class="col-6 mb-3">
-                        <div class="h5 mb-0 text-success">{{ $employee->absensi_bulan_ini }}</div>
-                        <small class="text-muted">Hadir</small>
+                <div class="row row-cols-2 g-2">
+                    <div class="col">
+                        <div class="h-100 p-3 border-start border-4 border-success bg-light rounded-2">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <div>
+                                    <div class="small text-muted">Hadir</div>
+                                    <div class="h4 mb-0 fw-bold text-success" data-statistic="hadir">{{ $monthlyStats->hadir }}</div>
+                                </div>
+                                <i class="bi bi-calendar-check text-success fs-5"></i>
+                            </div>
+                        </div>
                     </div>
-                    <div class="col-6 mb-3">
-                        <div class="h5 mb-0 text-warning">{{ $employee->keterlambatan_bulan_ini }}</div>
-                        <small class="text-muted">Terlambat</small>
+                    <div class="col">
+                        <div class="h-100 p-3 border-start border-4 border-warning bg-light rounded-2">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <div>
+                                    <div class="small text-muted">Terlambat</div>
+                                    <div class="h4 mb-0 fw-bold text-warning" data-statistic="terlambat">{{ $monthlyStats->terlambat }}</div>
+                                </div>
+                                <i class="bi bi-clock-history text-warning fs-5"></i>
+                            </div>
+                        </div>
                     </div>
-                    <div class="col-6">
-                        <div class="h5 mb-0 text-danger">{{ $employee->alpha_bulan_ini }}</div>
-                        <small class="text-muted">Alpha</small>
+                    <div class="col">
+                        <div class="h-100 p-3 border-start border-4 border-info bg-light rounded-2">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <div>
+                                    <div class="small text-muted">Izin</div>
+                                    <div class="h4 mb-0 fw-bold text-info" data-statistic="izin">{{ $monthlyStats->izin }}</div>
+                                </div>
+                                <i class="bi bi-calendar2-minus text-info fs-5"></i>
+                            </div>
+                        </div>
                     </div>
-                    <div class="col-6">
-                        <div class="h5 mb-0 text-info">{{ $employee->izin_sakit_bulan_ini }}</div>
-                        <small class="text-muted">Izin/Sakit</small>
+                    <div class="col">
+                        <div class="h-100 p-3 border-start border-4 border-primary bg-light rounded-2">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <div>
+                                    <div class="small text-muted">Sakit</div>
+                                    <div class="h4 mb-0 fw-bold text-primary" data-statistic="sakit">{{ $monthlyStats->sakit }}</div>
+                                </div>
+                                <i class="bi bi-heart-pulse text-primary fs-5"></i>
+                            </div>
+                        </div>
                     </div>
-                </div>
-                <hr>
-                <div class="text-center">
-                    <div class="h6 mb-0">Presensi: {{ $employee->presentase_kehadiran }}%</div>
-                    <small class="text-muted">Rata-rata: {{ $employee->rata_rata_jam_kerja }} jam/hari</small>
+                    <div class="col">
+                        <div class="h-100 p-3 border-start border-4 border-danger bg-light rounded-2">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <div>
+                                    <div class="small text-muted">Alpha</div>
+                                    <div class="h4 mb-0 fw-bold text-danger" data-statistic="alpha">{{ $monthlyStats->alpha }}</div>
+                                </div>
+                                <i class="bi bi-calendar-x text-danger fs-5"></i>
+                            </div>
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>
@@ -174,20 +208,6 @@
                         </div>
                     </div>
                     <div class="col-md-6 mb-3">
-                        <label class="small text-muted">Device Fingerprint</label>
-                        <div>
-                            @if($employee->device_fingerprint)
-                                <span class="badge bg-success">Terdaftar</span>
-                                <button class="btn btn-sm btn-outline-danger ms-2" onclick="confirmResetDevice({{ $employee->id }}, '{{ $employee->name }}')">
-                                    <i class="bi bi-arrow-repeat"></i> Reset
-                                </button>
-                            @else
-                                <span class="badge bg-warning">Belum Terdaftar</span>
-                            @endif
-                        </div>
-                        <small class="text-muted">{{ $employee->device_fingerprint_short }}</small>
-                    </div>
-                    <div class="col-md-6 mb-3">
                         <label class="small text-muted">Terakhir Login</label>
                         <div>{{ $employee->last_login_at_formatted }}</div>
                         <small class="text-muted">IP: {{ $employee->last_login_ip ?? '-' }}</small>
@@ -198,35 +218,16 @@
     </div>
 </div>
 
-<!-- Form Hapus Tersembunyi -->
-<form id="delete-form" method="POST" style="display: none;">
-    @csrf
-    @method('DELETE')
-</form>
-
-<!-- Form Reset Device Tersembunyi -->
-<form id="reset-device-form" method="POST" style="display: none;">
-    @csrf
-    @method('PATCH')
-</form>
 @endsection
 
 @section('scripts')
 <script>
-    function confirmDelete(id, name) {
-        if (confirm(`Apakah Anda yakin ingin menghapus karyawan "${name}"? Tindakan ini tidak dapat dibatalkan.`)) {
-            const form = document.getElementById('delete-form');
-            form.action = `{{ url('admin/employees') }}/${id}`;
-            form.submit();
+document.querySelectorAll('form[action*="/status"]').forEach(form => {
+    form.addEventListener('submit', event => {
+        if (!confirm(form.querySelector('[data-confirm]').dataset.confirm)) {
+            event.preventDefault();
         }
-    }
-
-    function confirmResetDevice(id, name) {
-        if (confirm(`Apakah Anda yakin ingin mereset device fingerprint untuk karyawan "${name}"?`)) {
-            const form = document.getElementById('reset-device-form');
-            form.action = `{{ url('admin/employees') }}/${id}/reset-device`;
-            form.submit();
-        }
-    }
+    });
+});
 </script>
 @endsection

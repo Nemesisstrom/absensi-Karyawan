@@ -13,6 +13,44 @@
         <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
     </div>
 @endif
+@if(session('error'))
+    <div class="alert alert-danger">{{ session('error') }}</div>
+@endif
+
+<div class="card shadow-sm mb-4">
+    <div class="card-header"><h5 class="mb-0">Pengajuan Izin, Sakit, dan Cuti Menunggu Persetujuan</h5></div>
+    <div class="card-body table-responsive">
+        <table class="table table-striped">
+            <thead>
+                <tr><th>Karyawan</th><th>Jenis</th><th>Tanggal</th><th>Alasan</th><th>Diajukan</th><th>Aksi</th></tr>
+            </thead>
+            <tbody>
+                @forelse($pendingLeaveRequests as $requestId => $days)
+                    @php($leave = $days->first())
+                    <tr>
+                        <td>{{ $leave->user?->name ?? 'Tidak diketahui' }}</td>
+                        <td>{{ ucfirst($leave->leave_type) }}</td>
+                        <td>{{ $days->min('date')->format('d/m/Y') }} - {{ $days->max('date')->format('d/m/Y') }}</td>
+                        <td>{{ $leave->leave_reason ?: '-' }}</td>
+                        <td>{{ optional($leave->leave_requested_at)->format('d/m/Y H:i') ?: '-' }}</td>
+                        <td class="text-nowrap">
+                            <form class="d-inline" method="POST" action="{{ route('admin.leave-requests.decide', [$requestId, 'approve']) }}">
+                                @csrf
+                                <button class="btn btn-sm btn-success" type="submit">Setujui</button>
+                            </form>
+                            <form class="d-inline" method="POST" action="{{ route('admin.leave-requests.decide', [$requestId, 'reject']) }}">
+                                @csrf
+                                <button class="btn btn-sm btn-outline-danger" type="submit">Tolak</button>
+                            </form>
+                        </td>
+                    </tr>
+                @empty
+                    <tr><td colspan="6" class="text-center text-muted">Tidak ada pengajuan yang menunggu.</td></tr>
+                @endforelse
+            </tbody>
+        </table>
+    </div>
+</div>
 
 <div class="table-responsive">
     <table class="table table-striped">
@@ -36,6 +74,9 @@
                     <span class="badge bg-{{ $absensi->status == 'hadir' ? 'success' : ($absensi->status == 'alpha' ? 'danger' : 'warning') }}">
                         {{ ucfirst($absensi->status) }}
                     </span>
+                    @if($absensi->keterangan)
+                        <div class="small text-muted mt-1">{{ $absensi->keterangan }}</div>
+                    @endif
                 </td>
             </tr>
             @empty

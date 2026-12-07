@@ -227,18 +227,41 @@
                                         <div class="invalid-feedback">{{ $message }}</div>
                                     @enderror
                                 </div>
-                                <div class="col-md-6 mb-3">
-                                    <label for="role" class="form-label">Role</label>
-                                    <div class="input-group">
-                                        <span class="input-group-text"><i class="bi bi-shield"></i></span>
-                                        <select class="form-select @error('role') is-invalid @enderror" id="role" name="role">
-                                            <option value="karyawan" {{ old('role', $employee->role) == 'karyawan' ? 'selected' : '' }}>Karyawan</option>
-                                            <option value="admin" {{ old('role', $employee->role) == 'admin' ? 'selected' : '' }}>Admin</option>
-                                        </select>
-                                    </div>
-                                    @error('role')
+                                <div class="col-md-12 mb-3">
+                                    <label for="work_schedule_mode" class="form-label">Jadwal Kerja <span class="text-danger">*</span></label>
+                                    <select class="form-select @error('work_schedule_mode') is-invalid @enderror" id="work_schedule_mode" name="work_schedule_mode" required>
+                                        <option value="company" {{ old('work_schedule_mode', $employee->work_schedule_mode ?? 'company') === 'company' ? 'selected' : '' }}>Ikuti jadwal perusahaan</option>
+                                        <option value="custom" {{ old('work_schedule_mode', $employee->work_schedule_mode) === 'custom' ? 'selected' : '' }}>Jadwal khusus karyawan</option>
+                                        <option value="none" {{ old('work_schedule_mode', $employee->work_schedule_mode) === 'none' ? 'selected' : '' }}>Tidak memiliki jadwal kerja</option>
+                                    </select>
+                                    @error('work_schedule_mode')
                                         <div class="invalid-feedback">{{ $message }}</div>
                                     @enderror
+                                </div>
+                                <div id="custom-work-schedule" class="col-12 row g-3 mx-0 px-0">
+                                    <div class="col-md-6 mb-3">
+                                        <label for="work_start_time" class="form-label">Jam Masuk Khusus</label>
+                                        <input type="time" class="form-control @error('work_start_time') is-invalid @enderror" id="work_start_time" name="work_start_time" value="{{ old('work_start_time', $employee->work_start_time ? substr($employee->work_start_time, 0, 5) : '') }}">
+                                        @error('work_start_time')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                                    </div>
+                                    <div class="col-md-6 mb-3">
+                                        <label for="work_end_time" class="form-label">Jam Pulang Khusus</label>
+                                        <input type="time" class="form-control @error('work_end_time') is-invalid @enderror" id="work_end_time" name="work_end_time" value="{{ old('work_end_time', $employee->work_end_time ? substr($employee->work_end_time, 0, 5) : '') }}">
+                                        @error('work_end_time')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                                    </div>
+                                    <div class="col-12 mb-3">
+                                        <label class="form-label">Hari Kerja Khusus</label>
+                                        <div class="d-flex flex-wrap gap-3">
+                                            @php($selectedDays = array_map('strval', old('work_days', $employee->work_days === null ? [] : explode(',', $employee->work_days))))
+                                            @foreach([1 => 'Senin', 2 => 'Selasa', 3 => 'Rabu', 4 => 'Kamis', 5 => 'Jumat', 6 => 'Sabtu', 7 => 'Minggu'] as $day => $label)
+                                                <label class="form-check">
+                                                    <input class="form-check-input" type="checkbox" name="work_days[]" value="{{ $day }}" {{ in_array((string) $day, $selectedDays, true) ? 'checked' : '' }}>
+                                                    <span class="form-check-label">{{ $label }}</span>
+                                                </label>
+                                            @endforeach
+                                        </div>
+                                        @error('work_days')<div class="text-danger small">{{ $message }}</div>@enderror
+                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -341,6 +364,25 @@
 @endsection
 
 @section('scripts')
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const scheduleMode = document.getElementById('work_schedule_mode');
+    const customSchedule = document.getElementById('custom-work-schedule');
+    function updateCustomSchedule() {
+        const enabled = scheduleMode.value === 'custom';
+        customSchedule.hidden = !enabled;
+        customSchedule.querySelectorAll('input').forEach(input => {
+            input.disabled = !enabled;
+            input.required = enabled && ['work_start_time', 'work_end_time'].includes(input.name);
+        });
+        const workDays = customSchedule.querySelectorAll('input[name="work_days[]"]');
+        workDays.forEach(input => input.required = false);
+        if (enabled && workDays.length) workDays[0].required = true;
+    }
+    scheduleMode.addEventListener('change', updateCustomSchedule);
+    updateCustomSchedule();
+});
+</script>
 <script>
     // Fokus ke tab dengan error
     document.addEventListener('DOMContentLoaded', function () {

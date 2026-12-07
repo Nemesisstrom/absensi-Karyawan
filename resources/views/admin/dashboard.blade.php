@@ -12,76 +12,42 @@
     </div>
 </div>
 
-<!-- Stat Cards -->
-<div class="row g-4 mb-4">
-    <div class="col-md-4">
-        <div class="card shadow-sm border-0 h-100">
-            <div class="card-header bg-gradient-primary text-white py-3 d-flex align-items-center">
-                <div class="bg-white bg-opacity-20 rounded-circle p-3 me-3">
-                    <i class="bi bi-people-fill fs-4"></i>
-                </div>
-                <div>
-                    <h6 class="mb-0">Total Karyawan</h6>
-                </div>
-            </div>
-            <div class="card-body d-flex align-items-center justify-content-between">
-                <div class="fs-3 fw-bold text-primary">{{ number_format($totalKaryawan) }}</div>
-                <div class="text-success small">
-                    <i class="bi bi-arrow-up"></i> Aktif
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <div class="col-md-4">
-        <div class="card shadow-sm border-0 h-100">
-            <div class="card-header bg-gradient-success text-white py-3 d-flex align-items-center">
-                <div class="bg-white bg-opacity-20 rounded-circle p-3 me-3">
-                    <i class="bi bi-calendar-check fs-4"></i>
-                </div>
-                <div>
-                    <h6 class="mb-0">Hadir Hari Ini</h6>
-                </div>
-            </div>
-            <div class="card-body d-flex align-items-center justify-content-between">
-                <div class="fs-3 fw-bold text-success">{{ number_format($hadirHariIni) }}</div>
-                <div class="text-success small">
-                    <i class="bi bi-check-circle"></i> On Time
+<div class="row g-3 g-xl-4 mb-4 dashboard-stat-cards">
+    @foreach ([
+        ['title' => 'Total Karyawan', 'value' => $totalKaryawan, 'hint' => 'Terdaftar', 'icon' => 'bi-people-fill', 'color' => 'primary'],
+        ['title' => 'Hadir Hari Ini', 'value' => $hadirHariIni, 'hint' => 'Termasuk terlambat', 'icon' => 'bi-calendar-check-fill', 'color' => 'success'],
+        ['title' => 'Tidak Hadir', 'value' => $tidakHadir, 'hint' => 'Status alpha', 'icon' => 'bi-calendar-x-fill', 'color' => 'danger'],
+    ] as $stat)
+        <div class="col-12 col-sm-6 col-xl-4">
+            <div class="card dashboard-stat-card dashboard-stat-{{ $stat['color'] }} h-100">
+                <div class="card-body d-flex align-items-center justify-content-between">
+                    <div class="min-w-0">
+                        <div class="dashboard-stat-title">{{ $stat['title'] }}</div>
+                        <div class="dashboard-stat-value">{{ number_format($stat['value']) }}</div>
+                        <div class="dashboard-stat-hint">{{ $stat['hint'] }}</div>
+                    </div>
+                    <div class="dashboard-stat-icon">
+                        <i class="bi {{ $stat['icon'] }}"></i>
+                    </div>
                 </div>
             </div>
         </div>
-    </div>
-
-    <div class="col-md-4">
-        <div class="card shadow-sm border-0 h-100">
-            <div class="card-header bg-gradient-danger text-white py-3 d-flex align-items-center">
-                <div class="bg-white bg-opacity-20 rounded-circle p-3 me-3">
-                    <i class="bi bi-calendar-x fs-4"></i>
-                </div>
-                <div>
-                    <h6 class="mb-0">Tidak Hadir</h6>
-                </div>
-            </div>
-            <div class="card-body d-flex align-items-center justify-content-between">
-                <div class="fs-3 fw-bold text-danger">{{ number_format($tidakHadir) }}</div>
-                <div class="text-warning small">
-                    <i class="bi bi-exclamation-triangle"></i> Perlu Follow-up
-                </div>
-            </div>
-        </div>
-    </div>
+    @endforeach
 </div>
 
 <div class="row g-4">
-    <!-- Chart Absensi Mingguan -->
+    <!-- Statistik Absensi Harian -->
     <div class="col-lg-8">
         <div class="card shadow-sm">
-            <div class="card-header bg-white py-3 border-0 d-flex align-items-center">
+            <div class="card-header bg-white py-3 border-0 d-flex flex-wrap justify-content-between align-items-center gap-2">
                 <i class="bi bi-graph-up me-2 text-primary"></i>
-                <h5 class="mb-0">Statistik Absensi Mingguan</h5>
+                <h5 class="mb-0 me-auto">Statistik Absensi Harian</h5>
+                <span class="text-muted small">7 hari terakhir</span>
             </div>
             <div class="card-body">
-                <canvas id="weeklyAttendanceChart" height="100"></canvas>
+                <div class="attendance-chart-container">
+                    <canvas id="dailyAttendanceChart" aria-label="Grafik statistik absensi harian 7 hari terakhir" role="img"></canvas>
+                </div>
             </div>
         </div>
     </div>
@@ -105,11 +71,11 @@
                             </tr>
                         </thead>
                         <tbody>
-                            @forelse(App\Models\Absensi::where('date', today())->with('user')->get() as $absensi)
+                            @forelse($absensiHariIni as $absensi)
                                 <tr>
-                                    <td>{{ $absensi->user->name }}</td>
+                                    <td>{{ $absensi->user?->name ?? 'Tidak diketahui' }}</td>
                                     <td>
-                                        <span class="badge bg-{{ $absensi->status == 'hadir' ? 'success' : ($absensi->status == 'alpha' ? 'danger' : 'warning') }} rounded-pill px-2">
+                                        <span class="badge bg-{{ in_array($absensi->status, ['hadir', 'terlambat']) ? 'success' : ($absensi->status == 'alpha' ? 'danger' : 'warning') }} rounded-pill px-2">
                                             {{ ucfirst($absensi->status) }}
                                         </span>
                                     </td>
@@ -134,50 +100,58 @@
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function () {
-    // Data Statistik Absensi (Hari ini - 6 hari ke belakang)
-    const labels = [
-        @for ($i = 6; $i >= 0; $i--)
-            "{{ now()->subDays($i)->timezone('Asia/Jakarta')->isoFormat('ddd') }}"
-        @endfor
-    ];
+    const statistics = @json($dailyStatistics);
+    const canvas = document.getElementById('dailyAttendanceChart');
+    if (!canvas || typeof Chart === 'undefined') {
+        return;
+    }
 
-    // Ganti ini dengan logika backend Anda untuk menghitung hadir per hari
-    const hadirData = [
-        @for ($i = 6; $i >= 0; $i--)
-            {{ App\Models\Absensi::where('date', now()->subDays($i)->toDateString())
-                                   ->where('status', 'hadir')
-                                   ->count() }}
-        @endfor
-    ];
-
-    const alphaData = [
-        @for ($i = 6; $i >= 0; $i--)
-            {{ App\Models\Absensi::where('date', now()->subDays($i)->toDateString())
-                                   ->where('status', 'alpha')
-                                   ->count() }}
-        @endfor
-    ];
-
-    const ctx = document.getElementById('weeklyAttendanceChart').getContext('2d');
-    new Chart(ctx, {
-        type: 'bar',
+    new Chart(canvas.getContext('2d'), {
+        type: 'line',
         data: {
-            labels: labels,
+            labels: statistics.map((day) => day.label),
             datasets: [
                 {
                     label: 'Hadir',
-                    data: hadirData,
-                    backgroundColor: '#1cc88a',
-                    borderColor: '#17a673',
-                    borderWidth: 1
+                    data: statistics.map((day) => day.hadir),
+                    borderColor: '#168a62',
+                    backgroundColor: 'rgba(22, 138, 98, 0.12)',
+                    pointBackgroundColor: '#168a62',
+                    tension: 0.35,
+                    fill: true,
+                },
+                {
+                    label: 'Terlambat',
+                    data: statistics.map((day) => day.terlambat),
+                    borderColor: '#e49b17',
+                    backgroundColor: '#e49b17',
+                    pointBackgroundColor: '#e49b17',
+                    tension: 0.35,
                 },
                 {
                     label: 'Alpha',
-                    data: alphaData,
-                    backgroundColor: '#e74a3b',
-                    borderColor: '#be2617',
-                    borderWidth: 1
-                }
+                    data: statistics.map((day) => day.alpha),
+                    borderColor: '#d94b45',
+                    backgroundColor: '#d94b45',
+                    pointBackgroundColor: '#d94b45',
+                    tension: 0.35,
+                },
+                {
+                    label: 'Izin',
+                    data: statistics.map((day) => day.izin),
+                    borderColor: '#3983c6',
+                    backgroundColor: '#3983c6',
+                    pointBackgroundColor: '#3983c6',
+                    tension: 0.35,
+                },
+                {
+                    label: 'Sakit',
+                    data: statistics.map((day) => day.sakit),
+                    borderColor: '#8164b8',
+                    backgroundColor: '#8164b8',
+                    pointBackgroundColor: '#8164b8',
+                    tension: 0.35,
+                },
             ]
         },
         options: {
@@ -185,7 +159,7 @@ document.addEventListener('DOMContentLoaded', function () {
             maintainAspectRatio: false,
             plugins: {
                 legend: {
-                    position: 'top',
+                    position: 'bottom',
                 },
                 tooltip: {
                     callbacks: {
@@ -199,8 +173,12 @@ document.addEventListener('DOMContentLoaded', function () {
                 y: {
                     beginAtZero: true,
                     ticks: {
-                        stepSize: 1
-                    }
+                        precision: 0,
+                    },
+                    title: {
+                        display: true,
+                        text: 'Jumlah karyawan',
+                    },
                 }
             }
         }
@@ -209,15 +187,71 @@ document.addEventListener('DOMContentLoaded', function () {
 </script>
 
 <style>
-/* Gradient Backgrounds for Headers */
-.bg-gradient-primary {
-    background: linear-gradient(90deg, #4e73df 0%, #224abe 100%);
+.dashboard-stat-card {
+    border: 1px solid #e8edf3;
+    border-left: 4px solid currentColor;
+    border-radius: 0.85rem;
+    box-shadow: 0 0.25rem 1rem rgba(36, 50, 71, 0.06);
 }
-.bg-gradient-success {
-    background: linear-gradient(90deg, #1cc88a 0%, #17a673 100%);
+.dashboard-stat-primary {
+    border-left-color: #3976cf;
 }
-.bg-gradient-danger {
-    background: linear-gradient(90deg, #e74a3b 0%, #be2617 100%);
+.dashboard-stat-success {
+    border-left-color: #168a62;
+}
+.dashboard-stat-danger {
+    border-left-color: #d94b45;
+}
+.dashboard-stat-title {
+    color: #64748b;
+    font-size: 0.85rem;
+    font-weight: 600;
+}
+.dashboard-stat-value {
+    color: #243247;
+    font-size: clamp(1.65rem, 4vw, 2rem);
+    font-weight: 700;
+    line-height: 1.3;
+}
+.dashboard-stat-hint {
+    color: #8290a2;
+    font-size: 0.75rem;
+}
+.dashboard-stat-icon {
+    align-items: center;
+    background: #edf3fc;
+    border-radius: 0.8rem;
+    color: #3976cf;
+    display: inline-flex;
+    flex: 0 0 48px;
+    font-size: 1.25rem;
+    height: 48px;
+    justify-content: center;
+    margin-left: 0.75rem;
+    width: 48px;
+}
+.dashboard-stat-success .dashboard-stat-icon {
+    background: #eaf7f1;
+    color: #168a62;
+}
+.dashboard-stat-danger .dashboard-stat-icon {
+    background: #fff0ef;
+    color: #d94b45;
+}
+.attendance-chart-container {
+    height: 320px;
+    position: relative;
+}
+@media (max-width: 575.98px) {
+    .dashboard-stat-cards {
+        --bs-gutter-x: 0.75rem;
+    }
+    .dashboard-stat-card .card-body {
+        text-align: left;
+    }
+    .attendance-chart-container {
+        height: 280px;
+    }
 }
 
 /* Card Hover Effect */

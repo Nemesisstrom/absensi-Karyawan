@@ -1,0 +1,38 @@
+@startuml
+title Activity Login
+
+|Pengguna|
+start
+:Membuka halaman login;
+:Mengisi email dan password;
+:Mengirim form login;
+
+|Aplikasi|
+:Validasi format input;
+if (Input valid?) then (Ya)
+  :Terapkan pembatasan percobaan login;
+  :Autentikasi kredensial terhadap users;
+  if (Kredensial cocok?) then (Ya)
+    :Periksa is_active;
+    if (Role Karyawan?) then (Ya)
+      :Periksa status karyawan pada employees;
+    endif
+    if (Akun aktif?) then (Ya)
+      :Simpan last_login_at dan last_login_ip;
+      :Regenerasi session;
+      if (Role?) then (Admin)
+        :Arahkan ke dashboard Admin;
+      else (Karyawan)
+        :Arahkan ke dashboard Karyawan;
+      endif
+    else (Tidak)
+      :Logout dan tampilkan pesan akun nonaktif;
+    endif
+  else (Tidak)
+    :Catat kegagalan dan tampilkan pesan kredensial;
+  endif
+else (Tidak)
+  :Tampilkan kesalahan validasi;
+endif
+stop
+@enduml

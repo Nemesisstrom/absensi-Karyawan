@@ -8,7 +8,7 @@
     <div class="btn-toolbar mb-2 mb-md-0">
         <div class="btn-group me-2">
             <a href="{{ route('admin.reports.export-all', ['format' => 'excel']) }}" class="btn btn-sm btn-outline-success">
-                <i class="bi bi-file-earmark-spreadsheet"></i> Export Excel
+                <i class="bi bi-file-earmark-spreadsheet"></i> Export Excel (.xlsx)
             </a>
             <a href="{{ route('admin.reports.export-all', ['format' => 'pdf']) }}" class="btn btn-sm btn-outline-danger">
                 <i class="bi bi-file-earmark-pdf"></i> Export PDF
@@ -98,7 +98,7 @@
                                     <div class="form-check form-check-inline">
                                         <input class="form-check-input" type="radio" name="format" id="format_excel" value="excel">
                                         <label class="form-check-label" for="format_excel">
-                                            <i class="bi bi-file-earmark-spreadsheet text-success"></i> Excel
+                                            <i class="bi bi-file-earmark-spreadsheet text-success"></i> Excel (.xlsx)
                                         </label>
                                     </div>
                                 </div>
@@ -129,33 +129,40 @@
                 <h5 class="card-title mb-0">Statistik Cepat</h5>
             </div>
             <div class="card-body">
-                <div class="row">
-                    <div class="col-md-3">
+                <div class="row row-cols-2 row-cols-md-5 g-3">
+                    <div class="col">
                         <div class="text-center p-3 bg-light rounded">
-                            <h4>{{ App\Models\Absensi::where('date', today())->where('status', 'hadir')->count() }}</h4>
+                            <h4>{{ App\Models\Absensi::where('date', today())->whereIn('status', ['hadir', 'terlambat'])->count() }}</h4>
                             <small>Hadir Hari Ini</small>
                             <div class="text-muted">{{ now()->timezone('Asia/Jakarta')->isoFormat('D MMM YYYY') }}</div>
                         </div>
                     </div>
-                    <div class="col-md-3">
+                    <div class="col">
                         <div class="text-center p-3 bg-light rounded">
                             <h4>{{ App\Models\Absensi::where('date', today())->where('status', 'alpha')->count() }}</h4>
                             <small>Tidak Hadir Hari Ini</small>
                             <div class="text-muted">{{ now()->timezone('Asia/Jakarta')->isoFormat('D MMM YYYY') }}</div>
                         </div>
                     </div>
-                    <div class="col-md-3">
+                    <div class="col">
                         <div class="text-center p-3 bg-light rounded">
-                            <h4>{{ App\Models\Absensi::whereMonth('date', now()->month)->where('status', 'hadir')->count() }}</h4>
+                            <h4>{{ App\Models\Absensi::whereYear('date', now()->year)->whereMonth('date', now()->month)->whereIn('status', ['hadir', 'terlambat'])->count() }}</h4>
                             <small>Hadir Bulan Ini</small>
                             <div class="text-muted">{{ now()->timezone('Asia/Jakarta')->isoFormat('MMMM YYYY') }}</div>
                         </div>
                     </div>
-                    <div class="col-md-3">
+                    <div class="col">
                         <div class="text-center p-3 bg-light rounded">
                             <h4>{{ App\Models\User::where('role', 'karyawan')->count() }}</h4>
                             <small>Total Karyawan</small>
                             <div class="text-muted">Aktif</div>
+                        </div>
+                    </div>
+                    <div class="col">
+                        <div class="text-center p-3 bg-light rounded">
+                            <h4>{{ App\Models\Absensi::whereDate('date', today())->where('status', 'izin')->count() }}</h4>
+                            <small>Izin Hari Ini</small>
+                            <div class="text-muted">{{ now()->timezone('Asia/Jakarta')->isoFormat('D MMM YYYY') }}</div>
                         </div>
                     </div>
                 </div>

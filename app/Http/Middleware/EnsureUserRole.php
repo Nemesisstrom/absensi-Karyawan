@@ -15,6 +15,10 @@ class EnsureUserRole
      */
     public function handle(Request $request, Closure $next, string $role): Response
     {
+        if ($request->user() && !$request->user()->is_active) {
+            abort(403, 'Akun tidak aktif.');
+        }
+
         // Pastikan user login dan rolenya sesuai
         if (!$request->user() || $request->user()->role !== $role) {
             // Redirect atau abort jika tidak sesuai

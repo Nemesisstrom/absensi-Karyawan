@@ -61,11 +61,6 @@
                             <i class="bi bi-lock"></i> Password
                         </button>
                     </li>
-                    <li class="nav-item" role="presentation">
-                        <button class="nav-link" id="device-tab" data-bs-toggle="tab" data-bs-target="#device" type="button" role="tab">
-                            <i class="bi bi-phone"></i> Device
-                        </button>
-                    </li>
                 </ul>
                 
                 <div class="tab-content" id="profileTabsContent">

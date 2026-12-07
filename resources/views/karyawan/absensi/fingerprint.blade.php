@@ -91,13 +91,25 @@
                     <!-- Action Buttons -->
                     <div class="mb-4">
                         @if(!$todayAbsensi->check_in)
+                            @if($canCheckIn)
                             <button type="button" class="btn btn-success btn-lg w-100 mb-2" onclick="scanFingerprint('in')">
                                 <i class="bi bi-fingerprint"></i> Absen Masuk dengan Fingerprint
                             </button>
+                            @else
+                                <button type="button" class="btn btn-success btn-lg w-100 mb-2" disabled>
+                                    <i class="bi bi-lock"></i> {{ $checkInUnavailableReason }}
+                                </button>
+                            @endif
                         @elseif($todayAbsensi->check_in && !$todayAbsensi->check_out)
-                            <button type="button" class="btn btn-danger btn-lg w-100 mb-2" onclick="scanFingerprint('out')">
-                                <i class="bi bi-fingerprint"></i> Absen Pulang dengan Fingerprint
-                            </button>
+                            @if($canCheckOut)
+                                <button type="button" class="btn btn-danger btn-lg w-100 mb-2" onclick="scanFingerprint('out')">
+                                    <i class="bi bi-fingerprint"></i> Absen Pulang dengan Fingerprint
+                                </button>
+                            @else
+                                <button type="button" class="btn btn-danger btn-lg w-100 mb-2" disabled>
+                                    <i class="bi bi-lock"></i> {{ $checkOutUnavailableReason }}
+                                </button>
+                            @endif
                         @else
                             <div class="alert alert-success">
                                 <i class="bi bi-check-circle-fill"></i>
@@ -219,29 +231,56 @@ function scanFingerprint(type) {
 function processFingerprint() {
     // Generate fingerprint data simulasi
     const fingerprintData = generateFingerprintData();
-
-    $.ajax({
-        url: '{{ route("karyawan.absensi.store-fingerprint") }}',
-        method: 'POST',
-        data: {
-            _token: '{{ csrf_token() }}',
-            type: currentType,
-            fingerprint_data: fingerprintData
-        },
-        success: function(response) {
-            if (response.success) {
+    const submitFingerprint = (coordinates = {}) => {
+        $.ajax({
+            url: '{{ route("karyawan.absensi.store-fingerprint") }}',
+            method: 'POST',
+            data: {
+                _token: '{{ csrf_token() }}',
+                type: currentType,
+                fingerprint_data: fingerprintData,
+                ...coordinates
+            },
+            success: function(response) {
+                if (response.success) {
+                    $('#scannerFingerprintModal').modal('hide');
+                    showResult('success', response.message, response.time);
+                }
+            },
+            error: function(xhr) {
                 $('#scannerFingerprintModal').modal('hide');
-                showResult('success', response.message, response.time);
+                let errorMessage = 'Terjadi kesalahan saat memproses fingerprint';
+                if (xhr.responseJSON && xhr.responseJSON.error) {
+                    errorMessage = xhr.responseJSON.error;
+                }
+                showResult('error', errorMessage);
             }
-        },
-        error: function(xhr) {
-            $('#scannerFingerprintModal').modal('hide');
-            let errorMessage = 'Terjadi kesalahan saat memproses fingerprint';
-            if (xhr.responseJSON && xhr.responseJSON.error) {
-                errorMessage = xhr.responseJSON.error;
-            }
-            showResult('error', errorMessage);
-        }
+        });
+    };
+
+    if (!@json($locationRestricted)) {
+        submitFingerprint();
+        return;
+    }
+
+    if (!navigator.geolocation) {
+        $('#scannerFingerprintModal').modal('hide');
+        showResult('error', 'Browser ini tidak mendukung akses lokasi.');
+        return;
+    }
+
+    navigator.geolocation.getCurrentPosition(function (position) {
+        submitFingerprint({
+            latitude: position.coords.latitude,
+            longitude: position.coords.longitude
+        });
+    }, function () {
+        $('#scannerFingerprintModal').modal('hide');
+        showResult('error', 'Lokasi tidak dapat diakses. Izinkan akses lokasi lalu coba lagi.');
+    }, {
+        enableHighAccuracy: true,
+        timeout: 10000,
+        maximumAge: 0
     });
 }
 

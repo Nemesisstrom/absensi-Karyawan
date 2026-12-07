@@ -5,6 +5,10 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Models\Absensi;
+use App\Models\Setting;
+use App\Services\AttendanceReportExcel;
+use App\Services\AttendanceScheduleService;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Barryvdh\DomPDF\Facade\Pdf;
 
@@ -16,7 +20,7 @@ class ReportController extends Controller
         return view('admin.reports.index', compact('employees'));
     }
 
-    public function generate(Request $request)
+    public function generate(Request $request, AttendanceScheduleService $schedule)
     {
         $request->validate([
             'start_date' => 'required|date',
@@ -26,13 +30,16 @@ class ReportController extends Controller
         ]);
 
         $query = Absensi::with('user')
-            ->whereBetween('date', [$request->start_date, $request->end_date]);
+            ->whereBetween('date', [
+                Carbon::parse($request->start_date)->startOfDay(),
+                Carbon::parse($request->end_date)->endOfDay(),
+            ]);
 
-        if ($request->employee_id && $request->employee_id != '') {
+        if ($request->filled('employee_id')) {
             $query->where('user_id', $request->employee_id);
         }
 
-        $absensis = $query->orderBy('date', 'asc')->get();
+        $absensis = $this->eligibleReportRows($query->orderBy('date')->orderBy('user_id')->get(), $schedule);
 
         if ($request->format === 'pdf') {
             return $this->generatePDF($absensis, $request);
@@ -45,135 +52,81 @@ class ReportController extends Controller
     {
         $data = [
             'absensis' => $absensis,
-            'request' => $request,
-            'company_name' => \App\Models\Setting::getCompanyName(),
+            'start_date' => Carbon::parse($request->start_date),
+            'end_date' => Carbon::parse($request->end_date),
+            'employee_name' => $request->employee_id
+                ? User::find($request->employee_id)?->name ?? 'Karyawan tidak ditemukan'
+                : 'Semua karyawan',
+            'company_name' => Setting::getCompanyName(),
+            'generated_at' => Carbon::now('Asia/Jakarta'),
         ];
 
-        $pdf = PDF::loadView('admin.reports.pdf', $data);
+        $pdf = PDF::loadView('admin.reports.pdf', $data)->setPaper('a4', 'landscape');
         $filename = 'laporan-absensi-' . now()->format('Y-m-d-H-i') . '.pdf';
         return $pdf->download($filename);
     }
 
     protected function generateExcel($absensis, $request)
     {
-        $filename = 'laporan-absensi-' . now()->format('Y-m-d-H-i') . '.xls';
+        $filename = 'laporan-absensi-' . now()->format('Y-m-d-H-i') . '.xlsx';
         $headers = [
-            'Content-Type' => 'application/vnd.ms-excel',
-            'Content-Disposition' => 'attachment; filename="' . $filename . '"',
-            'Cache-Control' => 'must-revalidate, post-check=0, pre-check=0',
-            'Expires' => '0',
-            'Pragma' => 'public',
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Cache-Control' => 'no-store, max-age=0',
+            'X-Content-Type-Options' => 'nosniff',
         ];
 
-        $callback = function() use ($absensis, $request) {
-            // Header
-            echo "LAPORAN ABSENSI KARYAWAN\n";
-            echo "Perusahaan: " . \App\Models\Setting::getCompanyName() . "\n";
-            echo "Periode: " . \Carbon\Carbon::parse($request->start_date)->format('d M Y') . " - " . \Carbon\Carbon::parse($request->end_date)->format('d M Y') . "\n";
-            if (!empty($request->employee_id) && $request->employee_id != '') {
-                $employee = \App\Models\User::find($request->employee_id);
-                if ($employee) {
-                    echo "Karyawan: " . $employee->name . "\n";
-                }
-            } else {
-                echo "Karyawan: Semua Karyawan\n";
-            }
-            echo "Di-generate pada: " . now()->format('d M Y H:i:s') . "\n";
-            echo "\n";
+        $employeeName = $request->filled('employee_id')
+            ? User::find($request->employee_id)?->name ?? 'Karyawan tidak ditemukan'
+            : 'Semua karyawan';
 
-            // Data header
-            echo "No\tNama Karyawan\tTanggal\tJam Masuk\tJam Pulang\tStatus\tJam Kerja\n";
+        $contents = (new AttendanceReportExcel())->create($absensis, [
+            'company_name' => Setting::getCompanyName(),
+            'start_date' => Carbon::parse($request->start_date),
+            'end_date' => Carbon::parse($request->end_date),
+            'employee_name' => $employeeName,
+            'generated_at' => Carbon::now('Asia/Jakarta'),
+        ]);
 
-            // Data
-            foreach ($absensis as $index => $absensi) {
-                echo ($index + 1) . "\t";
-                echo ($absensi->user->name ?? 'N/A') . "\t";
-                echo \Carbon\Carbon::parse($absensi->date)->format('d/m/Y') . "\t";
-
-                // Jam Masuk
-                if ($absensi->check_in) {
-                    echo substr($absensi->check_in, 0, 5);
-                } else {
-                    echo '-';
-                }
-                echo "\t";
-
-                // Jam Pulang
-                if ($absensi->check_out) {
-                    echo substr($absensi->check_out, 0, 5);
-                } else {
-                    echo '-';
-                }
-                echo "\t";
-
-                // Status
-                echo ucfirst($absensi->status) . "\t";
-
-                // Jam Kerja
-                if ($absensi->check_in && $absensi->check_out) {
-                    // Konversi waktu ke format yang bisa dihitung
-                    $checkInTime = substr($absensi->check_in, 0, 5);
-                    $checkOutTime = substr($absensi->check_out, 0, 5);
-
-                    // Parse waktu
-                    $checkIn = \DateTime::createFromFormat('H:i', $checkInTime);
-                    $checkOut = \DateTime::createFromFormat('H:i', $checkOutTime);
-
-                    if ($checkIn && $checkOut) {
-                        // Jika jam pulang lebih kecil dari jam masuk (melewati tengah malam)
-                        if ($checkOut < $checkIn) {
-                            $checkOut->modify('+1 day');
-                        }
-
-                        $interval = $checkIn->diff($checkOut);
-                        $hours = $interval->h;
-                        $minutes = $interval->i;
-
-                        if ($hours > 0) {
-                            echo $hours . 'h ' . $minutes . 'm';
-                        } else {
-                            echo $minutes . 'm';
-                        }
-                    } else {
-                        echo '-';
-                    }
-                } else {
-                    echo '-';
-                }
-                echo "\n";
-            }
-
-            // Summary
-            echo "\nSUMMARY\n";
-            echo "Total Data: " . $absensis->count() . "\n";
-            echo "Hadir: " . $absensis->where('status', 'hadir')->count() . "\n";
-            echo "Alpha: " . $absensis->where('status', 'alpha')->count() . "\n";
-            echo "Izin: " . $absensis->where('status', 'izin')->count() . "\n";
-            echo "Sakit: " . $absensis->where('status', 'sakit')->count() . "\n";
-        };
-
-        return response()->stream($callback, 200, $headers);
+        return response($contents, 200, $headers)->header(
+            'Content-Disposition',
+            'attachment; filename="' . $filename . '"'
+        );
     }
 
     // Method untuk export semua data tanpa filter
-    public function exportAll(Request $request)
+    public function exportAll(Request $request, AttendanceScheduleService $schedule)
     {
-        $format = $request->get('format', 'excel');
+        $validated = $request->validate([
+            'format' => 'nullable|in:pdf,excel',
+        ]);
+        $format = $validated['format'] ?? 'excel';
 
-        $absensis = Absensi::with('user')
-            ->orderBy('date', 'desc')
-            ->limit(1000) // Batasi untuk performa
-            ->get();
+        $startDate = now(Setting::getTimezone())->subDays(30)->toDateString();
+        $endDate = now(Setting::getTimezone())->toDateString();
+        $absensis = $this->eligibleReportRows(
+            Absensi::with('user')
+                ->whereBetween('date', [$startDate, $endDate])
+                ->orderBy('date', 'desc')
+                ->limit(1000)
+                ->get(),
+            $schedule
+        );
 
-        $requestData = new \stdClass();
-        $requestData->start_date = now()->subDays(30)->format('Y-m-d');
-        $requestData->end_date = now()->format('Y-m-d');
-        $requestData->employee_id = '';
+        $requestData = new Request([
+            'start_date' => $startDate,
+            'end_date' => $endDate,
+            'employee_id' => '',
+        ]);
 
         if ($format === 'pdf') {
             return $this->generatePDF($absensis, $requestData);
         } else {
             return $this->generateExcel($absensis, $requestData);
         }
+    }
+
+    private function eligibleReportRows($absensis, AttendanceScheduleService $schedule)
+    {
+        return $absensis->filter(fn (Absensi $absensi) => $schedule->isEligibleAlpha($absensi))->values();
     }
 }

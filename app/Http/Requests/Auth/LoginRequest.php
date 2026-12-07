@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use App\Models\Employee;
 
 class LoginRequest extends FormRequest
 {
@@ -45,7 +46,18 @@ class LoginRequest extends FormRequest
             RateLimiter::hit($this->throttleKey());
 
             throw ValidationException::withMessages([
-                'email' => trans('auth.failed'),
+                'credentials' => 'Email atau password yang dimasukkan tidak sesuai.',
+            ]);
+        }
+
+        $user = Auth::user();
+        if (!$user->is_active
+            || ($user->role === 'karyawan' && Employee::where('email', $user->email)->where('status', 'inactive')->exists())) {
+            Auth::logout();
+            RateLimiter::hit($this->throttleKey());
+
+            throw ValidationException::withMessages([
+                'inactive' => 'Akun ini sedang dinonaktifkan. Hubungi administrator untuk bantuan.',
             ]);
         }
 
@@ -68,10 +80,8 @@ class LoginRequest extends FormRequest
         $seconds = RateLimiter::availableIn($this->throttleKey());
 
         throw ValidationException::withMessages([
-            'email' => trans('auth.throttle', [
-                'seconds' => $seconds,
-                'minutes' => ceil($seconds / 60),
-            ]),
+            'throttle' => 'Terlalu banyak percobaan masuk. Coba lagi dalam '
+                . ceil($seconds / 60) . ' menit.',
         ]);
     }
 
